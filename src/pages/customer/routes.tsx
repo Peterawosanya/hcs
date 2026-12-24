@@ -4,6 +4,7 @@ import type { RouteObject } from 'react-router-dom';
 import { CustomerShell } from './CustomerShell';
 const pages = {
   '': lazy(() => import('./Home')),
+  invest: lazy(() => import('./Invest')),
   loans: lazy(() => import('./MyLoans')),
   savings: lazy(() => import('./Savings')),
   transactions: lazy(() => import('./CustomerTransactions')),
@@ -24,4 +25,3 @@ export const customerRoute: RouteObject = {
     path ? { path, element: <Page /> } : { index: true, element: <Page /> },
   ),
 };
-

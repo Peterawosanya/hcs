@@ -9,7 +9,7 @@ import { Balance, MenuLink } from './UI';
 export default function Move() {
   return (
     <div className="narrow">
-      <Balance />
+      {import.meta.env.DEV && <Balance />}
       <MenuLink to="/app/transfers">
         <ArrowUpRight />
         Send money

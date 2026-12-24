@@ -1,7 +1,7 @@
 import { customerRoute } from '@/pages/customer/routes';
 import { Access } from './layouts/CustomerFrame';
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Outlet, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter, Navigate, Outlet, RouterProvider } from 'react-router-dom';
 import { AppProvider, ToastViewport } from '@/context/AppContext';
 import { Shell } from '@/layouts/Shell';
 import Landing from '@/pages/Landing';
@@ -33,8 +33,8 @@ function AdminShell() {
 }
 
 const router = createBrowserRouter([
-  { path: '/access', element: <Access /> },
-  { path: '/', element: <Landing /> },
+  { path: '/access', element: import.meta.env.DEV ? <Access /> : <Navigate to="/app" replace /> },
+  { path: '/', element: import.meta.env.DEV ? <Landing /> : <Navigate to="/app" replace /> },
   {
     path: '/admin',
     element: <AdminShell />,

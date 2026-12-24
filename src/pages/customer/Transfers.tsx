@@ -1,15 +1,18 @@
+import { useCustomer } from './useCustomer';
+import { useSearchParams } from 'react-router-dom';
+import { beneficiaries as BENEFICIARIES } from './repeat';
 import { useState } from 'react';
 import { MoneyForm } from './MoneyForm';
 import { Row } from './UI';
-const BENEFICIARIES = [
-  { name: 'Adewale Sam', bank: 'GTBank', account: '0123456789' },
-  { name: 'Mama Nkechi Ventures', bank: 'Access Bank', account: '0987654321' },
-  { name: 'Kudi Express', bank: 'Kuda MFB', account: '2011223344' },
-];
+
 
 export default function Transfers() {
-  const [mode, setMode] = useState('heritage');
-  const [person, setPerson] = useState(0);
+  const [params] = useSearchParams();
+  const {activity} = useCustomer();
+  const prior = activity.find(t=>t.id===params.get('repeat') && t.channel==='transfer' && t.type==='debit');
+  const match = BENEFICIARIES.findIndex(b=>prior?.narration==='Transfer to '+b.name);
+  const [mode, setMode] = useState(match>=0?'saved':'heritage');
+  const [person, setPerson] = useState(Math.max(0,match));
   const [account, setAccount] = useState('');
   const [bank, setBank] = useState('GTBank');
   const [note, setNote] = useState('');

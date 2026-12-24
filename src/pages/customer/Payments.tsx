@@ -1,3 +1,4 @@
+import {useCustomer} from './useCustomer';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Zap, Tv, Smartphone, Wifi } from 'lucide-react';
@@ -36,10 +37,13 @@ const BILLS = [
 
 export default function Payments() {
   const [query] = useSearchParams();
+  const {activity} = useCustomer();
+  const last = activity.find(t=>t.id===query.get('repeat') && t.channel==='bill');
+  const previous = last?.narration.split(' · ')[0];
   const [bill, setBill] = useState(
-    () => BILLS.find((b) => b.id === query.get('service')) ?? BILLS[0],
+    () => BILLS.find((b) => b.id === query.get('service') || b.providers.includes(previous ?? '') || b.label.startsWith(last?.narration ?? '---')) ?? BILLS[0],
   );
-  const [provider, setProvider] = useState(bill.providers[0]);
+  const [provider, setProvider] = useState(previous && bill.providers.includes(previous) ? previous : bill.providers[0]);
   const [number, setNumber] = useState('');
   return (
     <MoneyForm

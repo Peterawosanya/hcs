@@ -1,0 +1,48 @@
+.hc .wealth {
+  background: radial-gradient(ellipse at 112% 155%, #ac4815, transparent 56%), #191918;
+  color:white;
+  padding:20px;
+  border-radius:20px;
+  font-size:14px;
+}
+.hc .wealth small {color:#ddd}
+.hc .wealth strong {display:block;font-size:clamp(28px,8vw,39px);letter-spacing:-.045em;margin:3px 0}
+.hc .wealth strong span {font-size:18px;letter-spacing:-.02em}
+.hc .wealth svg {color:#ff823a}
+.hc .wealth progress {margin:4px 0 8px;height:6px}
+.hc .planner {min-width:0;scroll-margin:80px}
+.hc .month {margin:12px 0 4px}
+.hc .month button {height:42px;width:42px;display:grid;place-items:center}
+.hc .month button:disabled {opacity:.25}
+.hc .week,.hc .picks {display:grid;gap:4px;grid-template-columns:repeat(7,minmax(0,1fr));margin-bottom:12px}
+.hc .week button,.hc .picks button {background:var(--wash);border-radius:13px;font-size:12px;padding:7px 0;min-width:0}
+.hc .week button b,.hc .week button span {display:block}
+.hc .week button b {font-size:16px}
+.hc .week button span {font-size:10px;line-height:12px}
+.hc .week .paymentDay,.hc .picks button[aria-pressed=true] {background:var(--orange);color:#141414}
+.hc .week .settled {background:var(--ink);color:var(--paper)}
+.hc .week button[aria-pressed=true] {box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--ink)}
+.hc .picks {grid-template-columns:repeat(3,1fr);margin:-10px 0 0}
+.hc .picks button {font-weight:600;min-height:42px}
+.hc .fact,.bank .fact {display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;font-size:14px;padding:12px 0;border-bottom:1px solid var(--stroke,var(--line));text-align:left}
+.hc .fact b {text-align:right}
+.hc .planner .primary,.hc .planner details,.hc .planner p {margin-top:13px}
+.hc .planner details {font-size:14px}
+.hc .planner summary {padding:9px 0}
+.hc .planner .line {margin-top:10px;font-size:13px}
+.hc .planner .between small {font-size:12px}
+.hc .spread:has(.planner) {align-items:start}
+.bank .balance .forecast {background:#ffffff19;border:1px solid #fff3;border-radius:30px;padding:7px 14px;font-size:12px;color:white;margin-top:5px}
+.bank .balance p {color:#ddd}
+.bank .investBanner {display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 22px;border-radius:19px;background:var(--paper);border:1px solid var(--line);grid-column:1/-1;font-weight:700;font-size:17px}
+.bank .investBanner small {display:block;font-weight:500;color:var(--muted);font-size:13px}
+.bank .investBanner span:last-child {color:var(--accent);font-size:14px}
+.bank .insights progress {display:block;accent-color:#ff771a;width:100%;height:8px}
+.bank .insights a,.bank .repeat {display:flex;align-items:center;margin:12px 0;color:var(--accent);font-size:13px;font-weight:bold}
+.bank .insights h2 a {margin:0}
+.bank .repeat {gap:6px;flex-wrap:wrap}
+.bank .repeat a {border:1px solid var(--line);border-radius:25px;padding:8px 12px}
+.bank .movement div:first-of-type {min-width:0}
+.bank .movement div:last-child {max-width:49%}
+@media(max-width:999px){.bank nav{padding-bottom:calc(13px + env(safe-area-inset-bottom))}.bank nav a{min-width:48px}}
+@media(max-width:370px){.bank header{gap:7px}.bank .wordmark{font-size:16px}.bank header small{font-size:10px}.hc .wealth{padding:15px}.hc .wealth .between{font-size:12px}}

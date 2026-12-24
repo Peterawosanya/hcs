@@ -1,3 +1,4 @@
+import { useSearchParams } from 'react-router-dom';
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
@@ -20,7 +21,10 @@ export function MoneyForm({
   details?: ReactNode;
   reset: () => void;
 }) {
-  const [value, setValue] = useState('');
+  const [params] = useSearchParams();
+  const {activity} = useCustomer();
+  const previous = activity.find(t=>t.id===params.get('repeat') && t.channel===move.channel && t.status==='successful' && t.type==='debit');
+  const [value, setValue] = useState(previous ? String(previous.amount) : '');
   const [review, setReview] = useState<Movement>();
   const { balance, money } = useCustomer();
   const wallet = ['withdrawal', 'deposit'].includes(move.channel);
@@ -39,6 +43,7 @@ export function MoneyForm({
         All ways to move money
       </Link>
       <h2>{title}</h2>
+      {previous && <p>Previous payment · {previous.narration}. Check all details before continuing.</p>}
       <p>Available · {money(balance)}. Use sample details only.</p>
       {children}
       <label>

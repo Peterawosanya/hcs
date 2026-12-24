@@ -18,15 +18,16 @@ import {
   CreditCard,
   UserRound,
   Landmark,
-  Plus,
+  TrendingUp,
   History,
 } from 'lucide-react';
 import { initials } from '@/lib/format';
 import { CustomerContext, useCustomerState } from './useCustomer';
-import { Dialog, Notice, Skeleton, PageBoundary } from './UI';
+import { Notice, Skeleton, PageBoundary } from './UI';
 import { RepaymentReview } from './Repayments';
-import Move from './Move';
+
 import './customer.css';
+import './plan.css';
 
 function Mark() {
   return (
@@ -45,12 +46,12 @@ const links = [
   ['cards', 'Cards', CreditCard],
   ['accounts', 'Accounts', Landmark],
   ['profile', 'Profile', UserRound],
+  ['invest', 'Invest', TrendingUp],
 ] as const;
 
 export function CustomerShell() {
   const customer = useCustomerState();
   const { profile, notices, simulated, offline, blocked } = customer;
-  const [move, setMove] = useState(false);
   const { pathname } = useLocation();
   const [query, setQuery] = useSearchParams();
   const [dark, setDark] = useState(
@@ -72,9 +73,9 @@ export function CustomerShell() {
   const story = import.meta.env.DEV ? query.get('state') : null;
   const theme = import.meta.env.DEV ? query.get('theme') : null;
   const isDark = theme ? theme === 'dark' : dark;
-  const unread = notices.filter((n) => !n.read).length;
+  const unread = import.meta.env.PROD ? 0 : notices.filter((n) => !n.read).length;
   useEffect(() => {
-    setMove(false);
+
     window.scrollTo(0, 0);
     main.current?.focus({ preventScroll: true });
     const oldTitle = document.title;
@@ -140,9 +141,9 @@ export function CustomerShell() {
             ))}
           </nav>
           <Link className="line person" to="/app/profile">
-            <b>{initials(profile.name)}</b>
+            <b>{import.meta.env.DEV ? initials(profile.name) : 'H'}</b>
             <span>
-              {profile.name}
+              {import.meta.env.DEV ? profile.name : 'Profile'}
               <small>Personal account</small>
             </span>
           </Link>
@@ -154,7 +155,7 @@ export function CustomerShell() {
               {title}
             </h1>
             <div className="line">
-              <span className="demo">Demo</span>
+              {import.meta.env.DEV && <span className="demo">Test data</span>}
               <button
                 className="iconBtn"
                 aria-label={isDark ? 'Use light theme' : 'Use dark theme'}
@@ -197,7 +198,9 @@ export function CustomerShell() {
                 </div>
               )}
               <Suspense fallback={<Skeleton />}>
-                {customer.hidden &&
+                {import.meta.env.PROD && !['invest','move'].includes(view) ? (
+                  <div className="narrow stack"><h2>{title} unavailable</h2><p>Account services are not connected yet.</p><Link className="soft" to="/app">Back to Home</Link></div>
+                ) : customer.hidden &&
                 ['cards', 'wallet', 'transfers', 'payments'].includes(view) ? (
                   <p>
                     Show amounts to review fees and limits before continuing.
@@ -217,37 +220,23 @@ export function CustomerShell() {
               </Suspense>
             </PageBoundary>
           </main>
-          {move && (
-            <Dialog title="Move money" close={() => setMove(false)}>
-              <Move />
-            </Dialog>
-          )}
           <RepaymentReview />
           <span className="sr-only" role="status">
             {customer.status}
           </span>
         </section>
         <nav className="dock" aria-label="Mobile">
-          {[0, 1, 2, 3, 7].map((i) => {
+          {[0, 1, 2, 8, 7].map((i) => {
             const [path, label, Icon] = links[i];
-            return i === 2 ? (
-              <button
-                key={path}
-                className="plus"
-                aria-label="Move money"
-                onClick={() => setMove(true)}
-              >
-                <Plus />
-              </button>
-            ) : (
+            return (
               <NavLink
                 end
                 key={path}
                 to={path ? '/app/' + path : '/app'}
-                aria-label={i === 7 ? 'Account' : i === 3 ? 'Save' : label}
+                aria-label={i === 2 ? 'Move' : label}
               >
                 <Icon />
-                {i === 7 ? 'Account' : i === 3 ? 'Save' : label}
+                {i === 2 ? 'Move' : label}
               </NavLink>
             );
           })}

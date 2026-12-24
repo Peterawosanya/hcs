@@ -24,8 +24,8 @@ export default function Profile() {
         <MenuLink to="/app/notifications">
           Notifications and preferences
         </MenuLink>
-        <MenuLink to="/app/access?flow=identity">
-          Identity verification preview
+        <MenuLink to="/verify">
+          Verify identity
         </MenuLink>
       </section>
       <div>
@@ -55,9 +55,9 @@ export default function Profile() {
           value={tier === 2 ? 'Unlimited' : money([1000000, 10000000][tier])}
         />
       </details>
-      <MenuLink to="/app/access">Registration and security previews</MenuLink>
-      <Link className="soft" to="/app/access?flow=login">
-        Sign out (demo)
+      <MenuLink to="/signup">Create an account</MenuLink>
+      <Link className="soft" to="/login">
+        Return to sign in
       </Link>
       {import.meta.env.VITE_CUSTOMER_ONLY !== 'true' && (
         <Link className="muted" to="/admin" onClick={() => setPortal('admin')}>

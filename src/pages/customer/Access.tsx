@@ -1,121 +1,126 @@
-import { useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { Progress, MenuLink } from './UI';
+﻿import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, Check, Fingerprint, Landmark, IdCard, LockKeyhole, Moon, ScanFace, Sun } from 'lucide-react';
+import './access.css';
 
-const flows = {
-  register: [
-    'Create an account',
-    'Confirm your phone number',
-    'Enter the code sent by SMS',
-    'Create a personal PIN',
-  ],
-  login: ['Sign in', 'Confirm your phone number', 'Enter your PIN'],
-  recovery: [
-    'Recover access',
-    'Confirm your phone number',
-    'Check your recovery code',
-    'Choose a new PIN',
-  ],
-  passkey: [
-    'Use a passkey',
-    'Choose this device',
-    'Confirm using your device screen lock',
-  ],
-  identity: [
-    'Verify your identity',
-    'Choose a verification method',
-    'Check the details you’ll share',
-    'Review the request',
-  ],
-  face: [
-    'Optional face check',
-    'Review how your image would be used',
-    'Centre your face in the frame',
-    'Review your capture',
-  ],
+const preview = import.meta.env.DEV;
+const labels = {
+  login: 'Welcome back', signup: 'Create your account', recover: 'Recover access',
+  code: 'Check your phone', identity: 'Verify your identity', face: 'Face check',
+  pin: 'Create a login PIN', passkey: 'Use a passkey', mismatch: 'Face match failed',
+  expired: 'Session expired', pending: 'Checking your identity', complete: 'Preview complete',
 };
-type Flow = keyof typeof flows;
+type Step = keyof typeof labels;
 
-/** No credential input, camera, browser passkey call or change to session state. */
 export default function Access() {
-  const [query] = useSearchParams();
-  const flow = query.get('flow') as Flow;
-  const [step, setStep] = useState(1);
-  const [method, setMethod] = useState('NIN');
-  const paths = Object.keys(flows) as Flow[];
-  if (!paths.includes(flow))
-    return (
-      <div className="narrow">
-        <p>Explore a sample journey without entering personal details.</p>
-        {paths.map((f) => (
-          <MenuLink key={f} to={'/app/access?flow=' + f}>
-            {flows[f][0]}
-          </MenuLink>
-        ))}
-      </div>
-    );
-  const steps = flows[flow];
-  const complete = step >= steps.length;
-  return (
-    <div className="narrow stack">
-      <p>Preview only · No data will be submitted.</p>
-      <h2>{steps[0]}</h2>
-      <Progress
-        label="Progress"
-        value={Math.min(step, steps.length - 1)}
-        max={steps.length - 1}
-      />
-      <div aria-live="polite">
-        {complete ? (
-          <p>
-            Preview finished. Your account and verification status haven’t
-            changed.
-          </p>
-        ) : (
-          <>
-            <small>
-              Step {step} of {steps.length - 1}
-            </small>
-            <h2>{steps[step]}</h2>
-          </>
-        )}
-      </div>
-      {!complete &&
-        flow === 'identity' &&
-        (step === 1 ? (
-          <label>
-            Proof of identity
-            <select value={method} onChange={(e) => setMethod(e.target.value)}>
-              <option>NIN</option>
-              <option>BVN</option>
-            </select>
-          </label>
-        ) : (
-          <p>{method} · •••••••0123 · Sample details</p>
-        ))}
-      {!complete && flow === 'face' && (
-        <p>Optional security check. The camera stays off in this preview.</p>
-      )}
-      {!complete && steps[step].includes('phone') && (
-        <p>Sample phone · +234 ••• ••• 0123</p>
-      )}
-      {complete ? (
-        <Link className="primary" to="/app">
-          Return to Home
-        </Link>
-      ) : (
-        <button className="primary" onClick={() => setStep(step + 1)}>
-          {step === steps.length - 1 ? 'Finish preview' : 'Continue'}
-        </button>
-      )}
-      {step > 1 && (
-        <button className="soft" onClick={() => setStep(step - 1)}>
-          Back
-        </button>
-      )}
-      <Link className="accent" to="/app/access" onClick={() => setStep(1)}>
-        Other options
-      </Link>
-    </div>
-  );
+  const {pathname} = useLocation();
+  const [params] = useSearchParams();
+  const flow = params.get('flow') || params.get('step');
+  const first = pathname==='/signup' || flow==='register' ? 'signup'
+    : pathname==='/recover' || flow==='recovery' ? 'recover'
+    : pathname==='/verify' || ['identity','verify','face'].includes(flow || '') ? 'identity'
+    : flow==='passkey' ? 'passkey' : 'login';
+  return <Journey key={first} first={first}/>;
 }
+
+function Journey({first}:{first:Step}) {
+  const [history,setHistory] = useState<Step[]>([first]);
+  const step=history[history.length-1];
+  const [method,setMethod]=useState<'BVN'|'NIN'>('BVN');
+  const [consent,agree]=useState(false);
+  const [code,setCode]=useState('');
+  const [dark,setDark]=useState(()=>localStorage.getItem('heritage-theme')==='dark');
+  const title=useRef<HTMLHeadingElement>(null);
+  const recovering=first==='recover';
+  const phone=step==='login'||step==='signup'||step==='recover';
+  const progress=['signup','code','identity','face','pin'].indexOf(step);
+  const heading=step==='pin' && recovering?'Reset your login PIN':labels[step];
+  useEffect(()=>{
+    document.title=heading+' · Heritage';
+    title.current?.focus();
+    window.scrollTo(0,0);
+  },[heading]);
+  function go(next:Step){
+    if(preview) setHistory(h=>[...h,next]);
+  }
+  function action(text:string,next:Step,blocked=false){
+    return <button className="forward" disabled={!preview || blocked} onClick={()=>go(next)}>{text}<ArrowRight size={18}/></button>;
+  }
+  return <div className="entry" data-dark={dark}>
+    <div className="entryFrame">
+      <header>
+        <Link to="/login" aria-label="Heritage sign in"><i>H</i> Heritage</Link>
+        <button aria-label="Dark mode" aria-pressed={dark} onClick={()=>{
+          localStorage.setItem('heritage-theme',dark?'light':'dark');setDark(!dark);
+        }}>{dark?<Sun/>:<Moon/>}</button>
+      </header>
+      <aside aria-hidden="true">
+        <svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
+          <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg>
+        <div><i>H</i><span>Heritage</span></div>
+      </aside>
+      <main>
+        {step!=='login' && (history.length>1 ?
+          <button className="back" onClick={()=>{agree(false);setCode('');setHistory(h=>h.slice(0,-1))}}><ArrowLeft/>Back</button>
+          : <Link className="back" to="/login"><ArrowLeft/>Sign in</Link>)}
+        {first==='signup' && progress>=0 && <div className="stage">Step {progress+1} of 5<progress max={5} value={progress+1}/></div>}
+        <h1 ref={title} tabIndex={-1}>{heading}<em>.</em></h1>
+        {phone && <>
+          <p>{step==='login'?'Sign in with your phone number and PIN.':step==='signup'?'Start with your Nigerian mobile number.':'Use the mobile number linked to your account.'}</p>
+          <label>Phone number<span className="entryField"><b>+234</b><input type="tel" readOnly disabled={!preview} value={preview?'••• ••• 0123':''} placeholder="Phone number"/></span></label>
+          {step==='login' && <>
+            <label>Login PIN<span className="entryField"><LockKeyhole/><input type="password" readOnly disabled={!preview} value={preview?'••••••':''} placeholder="Enter your PIN"/></span></label>
+            <Link className="forgot" to="/recover">Forgot PIN?</Link>
+          </>}
+          {preview && step==='login' ? <Link className="forward" to="/app">Open test account <ArrowRight/></Link>
+            : action(step==='login'?'Sign in':'Continue','code')}
+          {step==='login' && <button className="alternate" disabled={!preview} onClick={()=>go('passkey')}><Fingerprint/>Sign in with a passkey</button>}
+          {step!=='recover' && <div className="swap">{step==='login'?'New to Heritage?':'Already registered?'} <Link to={step==='login'?'/signup':'/login'}>{step==='login'?'Create account':'Sign in'}</Link></div>}
+        </>}
+        {step==='code' && <>
+          <p>Test number +234 ••• ••• 0123. No SMS was sent.</p>
+          <div className="digits">{Array.from({length:6},(_,i)=><b key={i}>{code[i]||'–'}</b>)}</div>
+          {code!=='123456' && <button className="alternate" onClick={()=>setCode('123456')}>Fill test code</button>}
+          {action('Confirm code',recovering?'pin':'identity',code!=='123456')}
+        </>}
+        {step==='identity' && <>
+          <p>Choose a record to compare with your face.</p>
+          {(['BVN','NIN'] as const).map(m=><button key={m} className="choice" aria-pressed={method===m} onClick={()=>{setMethod(m);agree(false)}}>
+            {m==='BVN'?<Landmark/>:<IdCard/>}<span>{m}<small>{m==='BVN'?'Bank Verification Number':'National Identification Number'}</small></span>{m===method&&<Check/>}
+          </button>)}
+          <label>{method}<span className="entryField"><input readOnly disabled={!preview} placeholder="11 digits" value={preview?'•••••••0123':''}/></span></label>
+          <label className="consent"><input type="checkbox" checked={consent} disabled={!preview} onChange={e=>agree(e.target.checked)}/>I agree to share my {method} and face check with Bytid so Heritage can verify my identity.</label>
+          {action('Continue to face check','face',!consent)}
+        </>}
+        {step==='face' && <>
+          <div className="faceGuide"><ScanFace size={98}/></div>
+          <p>Face the camera in even light. Keep your face uncovered and follow the on-screen prompts.</p>
+          <p>Bytid would check that you’re present and compare your face with your {method} record. The camera stays off here.</p>
+          {action('Preview face check','pending')}
+        </>}
+        {step==='pending' && <>
+          <p>Choose a test outcome for the {method} check.</p>
+          {action('Matching face',first==='signup'?'pin':'complete')}
+          <button className="alternate" onClick={()=>go('mismatch')}>Face mismatch</button>
+          <button className="alternate" onClick={()=>go('expired')}>Expired session</button>
+        </>}
+        {(step==='expired'||step==='mismatch') && <>
+          <p>Check your selected identity record and try again in good lighting.</p>
+          <button className="forward" onClick={()=>{agree(false);setHistory(h=>h.slice(0,h.indexOf('identity')+1))}}>Review identity</button>
+        </>}
+        {step==='pin' && <>
+          <p>Use a separate PIN for Heritage. This preview uses a fixed example.</p>
+          {['New login PIN','Confirm PIN'].map(text=><label key={text}>{text}<span className="entryField"><LockKeyhole/><input type="password" readOnly value="••••••"/></span></label>)}
+          {action('Finish preview','complete')}
+        </>}
+        {step==='passkey' && <>
+          <Fingerprint size={70}/><p>Your device would request a fingerprint, face scan or device PIN. This preview won’t open a system prompt.</p>
+          {action('Preview passkey','complete')}
+        </>}
+        {step==='complete' && <><p>No account, credentials or identity status have changed.</p><Link className="forward" to="/login">Return to sign in</Link></>}
+        <footer><LockKeyhole size={15}/>{preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
+      </main>
+    </div>
+  </div>;
+}
+

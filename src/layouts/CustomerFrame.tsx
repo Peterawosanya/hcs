@@ -1,6 +1,6 @@
 ﻿import { useState } from 'react'
-import { Link, NavLink, Outlet, useSearchParams } from 'react-router-dom'
-import { Bell, Moon, Sun, House, Landmark, TrendingUp, ArrowLeftRight, UserRound, Fingerprint } from 'lucide-react'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Bell, Moon, Sun, House, Landmark, TrendingUp, ArrowLeftRight, UserRound } from 'lucide-react'
 import { demoCustomer } from '@/data/customerDemo'
 import './customer.css'
 
@@ -34,28 +34,4 @@ function Surface({children,theme}:{children:React.ReactNode;theme?:Theme}){
 
 export function CustomerFrame(theme:Theme){
   return <Surface theme={theme}><Outlet/></Surface>
-}
-
-const steps:Record<string,[string,string,...[string,string][]]>={
-  login:['Welcome back','Sign in as demo@example.test',['Preview passkey sign-in','passkey'],['Register','register'],['Recover account','recover'],['Explore demo','home']],
-  passkey:['Use a passkey','Your device would ask for a fingerprint, face or PIN to sign a WebAuthn challenge.',['Simulate sign-in','home']],
-  register:['Create an account','Use demo@example.test as your contact address.',['Send sample code','code']],
-  code:['Confirm your email','Sample email code • 123456',['Use sample code','verify']],
-  recover:['Recover access','Request a recovery check for demo@example.test.',['Preview recovery','reset']],
-  reset:['Restore access','After recovery checks, register a replacement passkey and revoke previous sessions.',['Simulate reset','login']],
-  verify:['Verify identity','Choose a sample identity check. Bytid sandbox integration is pending.',['Use sample BVN','face'],['Use sample NIN','face']],
-  face:['Face verification','A camera check would compare your face with the selected identity record. No camera will open.',['Simulate match','enrol'],['Simulate mismatch','retry']],
-  retry:['Unable to match','Check your identity details before trying again.',['Try again','verify']],
-  enrol:['Set up a passkey','Your device would create a credential for Heritage.',['Simulate setup','home']]
-}
-export function Access(){
-  const [params]=useSearchParams()
-  const key=params.get('step')||'login'
-  const [title,body,...actions]=Object.prototype.hasOwnProperty.call(steps,key)?steps[key]:steps.login
-  return <Surface><section className="panel access">
-    <Fingerprint size={40} color="#ff721a"/><h1>{title}</h1><p>{body}</p>
-    {actions.map(([label,path])=><Link key={label} to={path==='home'?'/app':'/access?step='+path}>{label}</Link>)}
-    {key!=='login'&&<Link to="/access">Back to sign-in</Link>}
-    <p>Preview only. No credentials or identity data collected.</p>
-  </section></Surface>
 }

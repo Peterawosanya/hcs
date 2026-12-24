@@ -16,7 +16,6 @@ const pages = {
   payments: lazy(() => import('./Payments')),
   wallet: lazy(() => import('./Wallet')),
   move: Move,
-  access: lazy(() => import('./Access')),
 };
 export const customerRoute: RouteObject = {
   path: '/app',

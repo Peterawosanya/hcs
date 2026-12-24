@@ -1,4 +1,4 @@
-# Heritage | Execution 01 review
+﻿# Heritage | Execution 01 review
 
 Run npm ci and npm run dev in project. Open /access for guided previews, /app for the customer workspace and /admin for staff. All routes are public. Keep this build isolated from production.
 
@@ -35,8 +35,9 @@ Review captures are desktop.png and mobile.png. Build checks use npm run build, 
 
 This section supersedes the earlier customer preview notes. Run npm run dev and open /app to inspect the synthetic customer workspace. Home, Loans, Move, Invest and Profile share navigation. Savings, accounts and activity are also linked from Home. The shared customer context keeps sample movements and repayments in memory until refresh.
 
-In npm run build, / and /access redirect to /app. Customer screens that depend on account data show unavailable states. The investment calculator illustrates a target of 4% once over four calendar months before fees and taxes. It cannot accept funds. The provider, terms and product disclosures still need confirmation. The existing staff prototype remains separate at /admin and is unauthenticated. Keep this build internal.
+In npm run build, / redirects to /login. The standalone access pages are documented in [the onboarding handoff](server/ONBOARDING.md). Customer screens that depend on account data show unavailable states. The investment calculator illustrates a target of 4% once over four calendar months before fees and taxes. It cannot accept funds. The provider, terms and product disclosures still need confirmation. The existing staff prototype remains separate at /admin and is unauthenticated. Keep this build internal.
 
 The development planner uses estimated instalment slots for the first qualifying sample loan. No verified interest split, payoff quote or mandate exists. Reminder and schedule downloads are local files. Repeat shortcuts are illustrative. Replace fixture narration matching with verified recipient IDs before any banking integration.
 
 Review captures are mobile.png, desktop.png, loans.png and invest.png. Calendar now appears inline in Loans.
+

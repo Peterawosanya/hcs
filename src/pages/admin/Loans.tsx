@@ -8,7 +8,7 @@ import {
   Modal,
   Pagination,
   SearchInput,
-  SelectInput,
+  
   statusTone,
   Table,
   TableSpinner,
@@ -16,7 +16,7 @@ import {
   TextInput,
 } from '@/components/ui';
 import { loans } from '@/data/mock';
-import type { Loan, LoanStatus } from '@/data/types';
+import type { Loan } from '@/data/types';
 import { formatDate, formatNaira } from '@/lib/format';
 import { useApp } from '@/context/AppContext';
 

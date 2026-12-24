@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { UserRound, Mail, Phone, MapPin, IdCard, ShieldCheck, LogOut, CheckCircle2 } from 'lucide-react';
+import { Mail, Phone, MapPin, IdCard, ShieldCheck, LogOut, CheckCircle2 } from 'lucide-react';
 import { Avatar, Badge, Button, Card, CardHeader, Modal, TextInput } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { demoCustomer } from '@/data/customerDemo';
-import { formatDate, formatNaira } from '@/lib/format';
+import { formatDate } from '@/lib/format';
 
 export default function Profile() {
   const { toast } = useApp();

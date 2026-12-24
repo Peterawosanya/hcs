@@ -8,7 +8,7 @@ import {
   Modal,
   Pagination,
   SearchInput,
-  SelectInput,
+  
   statusTone,
   Table,
   Tabs,

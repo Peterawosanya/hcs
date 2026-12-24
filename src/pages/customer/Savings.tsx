@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { PiggyBank, Plus, Target, CheckCircle2, Info } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, EmptyState, Modal, SelectInput, SimulatedNote, statusTone, TextInput } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Modal, SelectInput, SimulatedNote, statusTone, TextInput } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
-import { demoCustomer, mySavings } from '@/data/customerDemo';
+import { mySavings } from '@/data/customerDemo';
 import { formatDate, formatNaira } from '@/lib/format';
 import type { SavingsPlan } from '@/data/types';
 

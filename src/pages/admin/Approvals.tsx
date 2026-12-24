@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, XCircle, FileText, UserPlus, Landmark, Inbox } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, EmptyState, Table, Tabs, TableSpinner } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, EmptyState, Tabs, TableSpinner } from '@/components/ui';
 import { approvals as seedApprovals } from '@/data/mock';
 import type { ApprovalRequest } from '@/data/types';
 import { formatNaira, relativeTime } from '@/lib/format';

@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { ArrowUpRight, Banknote, Smartphone, Info, CheckCircle2 } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, Modal, SelectInput, SimulatedNote, Tabs, TextInput } from '@/components/ui';
+import { Badge, Button, Card, CardHeader, SelectInput, SimulatedNote, Tabs, TextInput } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
-import { demoCustomer } from '@/data/customerDemo';
 import { formatNaira, randomRef } from '@/lib/format';
 
 const BENEFICIARIES = [

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Download, TrendingUp, Users } from 'lucide-react';
 import {
-  Area,
-  AreaChart,
+  
+  
   Bar,
   BarChart,
   CartesianGrid,

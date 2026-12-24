@@ -62,7 +62,7 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
-              to="/app"
+              to="/access"
               className="rounded-lg px-3 py-2 text-xs font-semibold text-ink-soft transition hover:bg-black/[0.05] sm:text-sm"
             >
               Try customer app
@@ -95,7 +95,7 @@ export default function Landing() {
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <Link
-                to="/app"
+                to="/access"
                 className="flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-3 text-sm font-semibold text-white shadow-soft transition hover:bg-brand-600"
               >
                 Try the customer app <ArrowRight className="h-4 w-4" />
@@ -162,7 +162,7 @@ export default function Landing() {
               <Link to="/admin" className="flex items-center gap-2 rounded-lg bg-brand-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-600">
                 <LayoutDashboard className="h-4 w-4" /> Admin portal
               </Link>
-              <Link to="/app" className="flex items-center gap-2 rounded-lg bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20">
+              <Link to="/access" className="flex items-center gap-2 rounded-lg bg-white/10 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/20">
                 <Smartphone className="h-4 w-4" /> Customer app
               </Link>
             </div>

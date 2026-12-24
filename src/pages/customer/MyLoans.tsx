@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Landmark, Plus, CheckCircle2, Info, CalendarClock } from 'lucide-react';
-import { Badge, Button, Card, CardHeader, EmptyState, Modal, SelectInput, SimulatedNote, statusTone, TextInput } from '@/components/ui';
+import { Badge, Button, Card, EmptyState, Modal, SelectInput, statusTone, TextInput } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
-import { demoCustomer, myLoans, upcomingRepayment } from '@/data/customerDemo';
+import { myLoans, upcomingRepayment } from '@/data/customerDemo';
 import { formatDate, formatNaira } from '@/lib/format';
 
 export default function MyLoans() {

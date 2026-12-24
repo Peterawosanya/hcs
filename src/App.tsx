@@ -1,3 +1,4 @@
+import { CustomerFrame, Access } from './layouts/CustomerFrame';
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { AppProvider, ToastViewport } from '@/context/AppContext';
@@ -41,15 +42,8 @@ function AdminShell() {
   );
 }
 
-function CustomerShell() {
-  return (
-    <Shell variant="customer" title="Digital banking" subtitle="Your money, your way" user={{ name: 'Adebayo Ogunlesi', role: 'Customer' }}>
-      <Outlet />
-    </Shell>
-  );
-}
-
 const router = createBrowserRouter([
+  { path: '/access', element: <Access /> },
   { path: '/', element: <Landing /> },
   {
     path: '/admin',
@@ -71,7 +65,7 @@ const router = createBrowserRouter([
   },
   {
     path: '/app',
-    element: <CustomerShell />,
+    element: <CustomerFrame />,
     children: [
       { index: true, element: <Lazy><CustomerHome /></Lazy> },
       { path: 'accounts', element: <Lazy><MyAccounts /></Lazy> },

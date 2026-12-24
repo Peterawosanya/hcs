@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { X, Search, Loader2, Inbox, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react';
+import { X, Search, Loader2, AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react';
 
 /* ---------- Card ---------- */
 

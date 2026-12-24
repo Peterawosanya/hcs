@@ -1,6 +1,6 @@
 import { Copy, CheckCircle2, Eye, EyeOff, ArrowDownLeft, ArrowUpRight } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Button, Card, CardHeader, SimulatedNote } from '@/components/ui';
+import { Badge, Card, CardHeader, SimulatedNote } from '@/components/ui';
 import { useApp } from '@/context/AppContext';
 import { demoCustomer, mySavings, myTransactions } from '@/data/customerDemo';
 import { formatNaira, relativeTime } from '@/lib/format';
@@ -12,7 +12,7 @@ export default function MyAccounts() {
   const savings = mySavings();
   const txns = myTransactions().slice(0, 4);
   const savingsTotal = savings.reduce((s, p) => s + p.balance, 0);
-  const mask = (v: string) => (show ? v : '••••••••');
+
 
   return (
     <div className="space-y-5">

@@ -1,20 +1,18 @@
-import {useState} from 'react'
+﻿import {useCustomer} from './useCustomer'
+import {total} from './model'
 import {Link} from 'react-router-dom'
 import {ArrowDownLeft,ArrowUpRight,Eye,EyeOff,Copy,Receipt,Send,ChevronRight} from 'lucide-react'
 import {useApp} from '@/context/AppContext'
-import {demoCustomer,myLoans,mySavings,myTransactions,upcomingRepayment} from '@/data/customerDemo'
-import {formatDate,formatNaira,relativeTime} from '@/lib/format'
+import {demoCustomer} from '@/data/customerDemo'
+import {formatDate,relativeTime} from '@/lib/format'
 
-const actions=[['Transfer',Send,'transfers'],['Deposit',ArrowDownLeft,'wallet'],['Withdraw',ArrowUpRight,'wallet'],['Bills',Receipt,'payments']] as const
+const actions=[['Transfer',Send,'transfers'],['Deposit',ArrowDownLeft,'wallet'],['Withdraw',ArrowUpRight,'wallet?flow=withdraw'],['Bills',Receipt,'payments']] as const
 
 export default function Home(){
   const {simulatedBalance,toast}=useApp()
-  const [hidden,hide]=useState(false)
-  const money=(v:number)=>hidden?'••••••':formatNaira(v)
-  const loans=myLoans().filter(l=>['active','overdue'].includes(l.status))
-  const total=loans.reduce((n,l)=>n+l.amount,0)
-  const paid=loans.reduce((n,l)=>n+l.amountRepaid,0)
-  const next=upcomingRepayment()
+  const {hidden,setHidden:hide,money,activity,goals,schedule,next,remaining}=useCustomer()
+  const principal=total(schedule)
+  const paid=principal-remaining
   async function copy(){
     try{
       await navigator.clipboard.writeText(demoCustomer.accountId)
@@ -35,14 +33,14 @@ export default function Home(){
       </section>
       <section className="panel credit">
         <h2>Credit <Link to="/app/loans">Manage <ChevronRight/></Link></h2>
-        <p>Outstanding balance</p><b>{money(total-paid)}</b>
-        <progress max={total||1} value={paid} aria-label="Loan repaid"/>
-        {next?<><p>Next payment · {formatDate(next.loan.nextDueDate)}</p>
-        <button onClick={()=>toast('info','Simulated repayment only','No funds moved.')}>Repay {money(next.amount)} <ArrowUpRight/></button></>:<Link to="/app/loans">Explore loans</Link>}
+        <p>Outstanding balance</p><b>{money(remaining)}</b>
+        <progress max={principal||1} value={paid} aria-label="Loan repaid"/>
+        {next?<><p>Next payment · {formatDate(next.due)}</p>
+        <Link className="repayLink" to="/app/loans">Repay {money(next.amount)} <ArrowUpRight/></Link></>:<Link to="/app/loans">Explore loans</Link>}
       </section>
       <section className="panel activity">
         <h2>Recent activity<Link to="/app/transactions">View all <ChevronRight/></Link></h2>
-        {myTransactions().slice(0,5).map(t=>{
+        {activity.slice(0,5).map(t=>{
           const incoming=t.type==='credit'
           return <div className="movement" key={t.id}>
             <span>{incoming?<ArrowDownLeft/>:<ArrowUpRight/>}</span>
@@ -53,12 +51,13 @@ export default function Home(){
       </section>
       <section className="panel insights">
         <h2>Savings<Link to="/app/savings">View plans <ChevronRight/></Link></h2>
-        <b>{money(mySavings().reduce((s,p)=>s+p.balance,0))}</b>
+        <b>{money(goals.reduce((s,p)=>s+p.balance,0))}</b>
         <hr/><h2>Balance trend</h2><p>Sample week · Mon – Sun</p>
         {!hidden&&<svg viewBox="0 0 300 95">{[312000,385500,364200,402800,448000,431250,486250].map((v,i)=>
-          <rect key={i} x={i*44} y={95-v/5200} width="34" height={v/5200} rx="5" fill={i===6?'#ff711a':'#9996'}><title>{formatNaira(v)}</title></rect>)}</svg>}
+          <rect key={i} x={i*44} y={95-v/5200} width="34" height={v/5200} rx="5" fill={i===6?'#ff711a':'#9996'}><title>{money(v)}</title></rect>)}</svg>}
         <Link to="/access?step=verify">KYC Tier {demoCustomer.kycTier} · Verification preview</Link>
       </section>
     </div>
   </>
 }
+

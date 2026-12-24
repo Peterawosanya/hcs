@@ -1,6 +1,6 @@
 .bank{--paper:white;--bg:#f6f6f4;--fg:#191919;--muted:#686864;--line:#e6e6e3;--accent:#ae4500;background:var(--bg);color:var(--fg);min-height:100vh;font:15px/1.45 "Plus Jakarta Sans",Arial,sans-serif;padding-bottom:92px}
 .bank.night{--paper:#222;--bg:#121212;--fg:#fafafa;--muted:#bbb;--line:#393939;--accent:#ff9859;color-scheme:dark}
-.bank header,.bank nav,.bank header button,.balance button,.credit button,.bank header a,.panel h2,.panel h2 a,.actions,.actions a,.movement,.bank footer{display:flex;align-items:center;gap:9px}
+.bank header,.bank nav,.bank header button,.bank .balance button,.credit .repayLink,.bank header a,.panel h2,.panel h2 a,.actions,.actions a,.movement,.bank footer{display:flex;align-items:center;gap:9px}
 .bank header,.bank nav{background:var(--paper);border-bottom:1px solid var(--line)}
 .bank header{height:72px;padding:0 max(4%,(100% - 1120px)/2);gap:16px}
 .bank header svg,.panel svg.lucide{width:19px;height:19px}
@@ -19,14 +19,14 @@
 .overview{display:grid;gap:16px}
 .panel{min-width:0;border-radius:22px;background:var(--paper);border:1px solid var(--line);padding:22px}
 .bank .balance{background:#161616;color:white;position:relative;overflow:hidden;isolation:isolate;display:flex;flex-direction:column;align-items:start;min-height:250px}
-.balance>svg{position:absolute;height:110%;top:-7%;right:-27%;stroke:#ff731c;fill:none;z-index:-1;mask-image:linear-gradient(90deg,transparent 15%,black 86%)}
-.balance button{font-size:14px;color:#ddd;padding:5px 0}
-.balance strong{font-size:clamp(34px,5vw,54px);letter-spacing:-.055em}
+.bank .balance>svg{position:absolute;height:110%;top:-7%;right:-27%;stroke:#ff731c;fill:none;z-index:-1;mask-image:linear-gradient(90deg,transparent 15%,black 86%)}
+.bank .balance button{font-size:14px;color:#ddd;padding:5px 0}
+.bank .balance strong{font-size:clamp(34px,5vw,54px);letter-spacing:-.055em}
 .actions{margin-top:auto;padding-top:26px;width:100%;justify-content:space-between}
-.actions a,.credit button,.access a{font-size:13px;font-weight:700;border-radius:28px}
+.actions a,.credit .repayLink,.access a{font-size:13px;font-weight:700;border-radius:28px}
 .actions a{flex-direction:column;font-size:12px}
 .actions a svg{background:#333;color:white;border-radius:50%;padding:11px;box-sizing:content-box}
-.actions a:first-child svg,.credit button,.access a:first-of-type{background:#ff791e;color:#131313}
+.actions a:first-child svg,.credit .repayLink,.access a:first-of-type{background:#ff791e;color:#131313}
 .panel h2{justify-content:space-between;font-size:19px;font-weight:750;letter-spacing:-.04em}
 .panel h2 a,.insights>a{font-size:13px;letter-spacing:0;gap:2px}
 .panel p{font-size:13px;color:var(--muted)}
@@ -35,7 +35,7 @@
 .credit progress{display:block;width:100%;height:7px;margin-top:10px;border-radius:8px;overflow:hidden;background:var(--line);accent-color:#ff7519}
 .credit progress::-webkit-progress-bar{background:var(--line)}
 .credit progress::-webkit-progress-value{background:#ff7519}
-.credit button,.access a{margin-top:12px;padding:12px 18px;justify-content:center;width:100%}
+.credit .repayLink,.access a{margin-top:12px;padding:12px 18px;justify-content:center;width:100%}
 .movement{padding:15px 0;border-bottom:1px solid var(--line);font-weight:600;font-size:13px}
 .movement:last-child{border:0;padding-bottom:0}
 .movement span{background:var(--bg);color:var(--fg);flex:none}
@@ -57,7 +57,7 @@
 .actions a{flex-direction:row;background:#333;padding:12px 16px;font-size:13px}
 .actions a svg{padding:0;background:none}
 .actions a:first-child{background:#ff791e;color:black}
-.balance>svg{right:-7%}
+.bank .balance>svg{right:-7%}
 .panel{padding:28px}
 }
 @media(min-width:1000px){

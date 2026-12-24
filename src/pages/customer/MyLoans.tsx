@@ -1,166 +1,251 @@
-import { useState } from 'react';
-import { Landmark, Plus, CheckCircle2, Info, CalendarClock } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Modal, SelectInput, statusTone, TextInput } from '@/components/ui';
-import { useApp } from '@/context/AppContext';
-import { myLoans, upcomingRepayment } from '@/data/customerDemo';
+﻿import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { formatDate, formatNaira } from '@/lib/format';
+import { myLoans } from '@/data/customerDemo';
+import { useCustomer } from './useCustomer';
+import { total, late } from './model';
+import { Calendar, Pay } from './Repayments';
+import { Dialog, Row, Progress } from './UI';
 
-export default function MyLoans() {
-  const { toast } = useApp();
-  const loans = myLoans();
-  const [applyOpen, setApplyOpen] = useState(false);
-  const [form, setForm] = useState({ amount: '', tenure: '6', purpose: '' });
-  const [errors, setErrors] = useState<Record<string, string>>({});
-  const next = upcomingRepayment();
-
-  const monthly = (amount: number, rate: number, months: number) =>
-    Math.round((amount * (1 + (rate / 100) * (months / 12))) / months);
-
-  const amountNum = Number(form.amount.replace(/[^\d.]/g, '')) || 0;
-  const tenureNum = Number(form.tenure);
-  const eligibleLimit = 2_000_000;
-  const estMonthly = monthly(amountNum, 5, tenureNum);
-
-  const apply = () => {
-    const errs: Record<string, string> = {};
-    if (!amountNum || amountNum < 10_000) errs.amount = 'Minimum loan amount is ₦10,000';
-    if (amountNum > eligibleLimit) errs.amount = 'Above your pre-approved limit of ₦2,000,000';
-    if (form.purpose.trim().length < 4) errs.purpose = 'Briefly describe what the loan is for';
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setApplyOpen(false);
-    toast(
-      'success',
-      'Application submitted (simulated)',
-      `${formatNaira(amountNum)} over ${tenureNum} months — you will get a decision within 24 hours.`,
-    );
-    setForm({ amount: '', tenure: '6', purpose: '' });
-    setErrors({});
-  };
-
+function Application({ close }: { close: () => void }) {
+  const [review, setReview] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [tenure, setTenure] = useState(6);
+  const [purpose, setPurpose] = useState('');
+  const { setApplications, announce } = useCustomer();
+  const estimate = Math.round(
+    (Number(amount) * (1 + 0.05 * (tenure / 12))) / tenure,
+  );
   return (
-    <div className="space-y-5">
-      {next && (
-        <Card className="flex flex-wrap items-center justify-between gap-4 p-5">
-          <div className="flex items-center gap-4">
-            <span className="flex h-11 w-11 items-center justify-center rounded-lg bg-warning-50 text-warning-600">
-              <CalendarClock className="h-5 w-5" />
-            </span>
-            <div>
-              <p className="text-xs font-medium text-ink-muted">Upcoming repayment</p>
-              <p className="font-display text-lg font-bold text-ink">
-                {formatNaira(next.amount)} · due in {next.dueInDays} day{next.dueInDays === 1 ? '' : 's'}
-              </p>
-            </div>
+    <Dialog title="Apply for a loan" close={close}>
+      <form
+        className="stack"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!review) {
+            setReview(true);
+            return;
+          }
+          setApplications((a) => [
+            ...a,
+            purpose +
+              ' · ' +
+              formatNaira(Number(amount)) +
+              ' over ' +
+              tenure +
+              ' months',
+          ]);
+          announce('Demo application saved');
+          close();
+        }}
+      >
+        {review ? (
+          <div className="stack">
+            <h2 aria-live="polite">Review your application</h2>
+            <Row title="Amount" value={formatNaira(Number(amount))} />
+            <Row title="Purpose" value={purpose} />
+            <Row title="Term" value={tenure + ' months'} />
+            <Row
+              title="Estimated total before fees"
+              value={formatNaira(
+                Math.round(Number(amount) * 100 * (1 + (0.05 * tenure) / 12)) /
+                  100,
+              )}
+            />
+            <p>
+              Fees, exact due dates and late-payment terms aren’t available in
+              this demo. This is not a loan offer.
+            </p>
+            <button
+              className="soft"
+              type="button"
+              onClick={() => setReview(false)}
+            >
+              Edit details
+            </button>
           </div>
-          <Button
-            variant="secondary"
-            onClick={() => toast('info', 'Repayment simulated', 'In the live product this debits your wallet instantly. No funds moved.')}
-          >
-            Repay now
-          </Button>
-        </Card>
-      )}
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-base font-bold text-ink">My loans</h2>
-          <p className="text-xs text-ink-muted">Pre-approved limit: {formatNaira(eligibleLimit)} at 5% per month</p>
-        </div>
-        <Button variant="secondary" onClick={() => setApplyOpen(true)}>
-          <Plus className="h-4 w-4" /> Apply for a loan
-        </Button>
-      </div>
-
-      {loans.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<Landmark className="h-5 w-5" />}
-            title="No loans yet"
-            body="You have no loan history with Heritage Credit Solution. Apply now — decisions take less than a day in the live product."
-            action={
-              <Button variant="secondary" onClick={() => setApplyOpen(true)}>
-                Apply for a loan
-              </Button>
-            }
+        ) : (
+          <>
+            <p>
+              Demo limit {formatNaira(2000000)}. This estimate is illustrative.
+            </p>
+            <label>
+              Amount (₦)
+              <input
+                type="number"
+                required
+                min={10000}
+                max={2000000}
+                step="0.01"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            <label>
+              Term
+              <select
+                value={tenure}
+                onChange={(e) => setTenure(Number(e.target.value))}
+              >
+                {[3, 6, 9, 12].map((m) => (
+                  <option key={m} value={m}>
+                    {m} months
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Purpose
+              <input
+                required
+                minLength={4}
+                pattern=".*\S.*"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value.trimStart())}
+              />
+            </label>
+          </>
+        )}
+        <Row title="Estimated monthly payment" value={formatNaira(estimate)} />
+        <button className="primary">
+          {review ? 'Submit demo application' : 'Review application'}
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+export default function MyLoans() {
+  const { remaining, next, schedule, money, applications, hidden, processing } =
+    useCustomer();
+  const [selected, select] = useState(() =>
+    next ? new Date(next.due) : new Date(),
+  );
+  const [open, setOpen] = useState(false);
+  const [apply, setApply] = useState(false);
+  const paid = schedule.filter((i) => i.paid);
+  return (
+    <div className="spread">
+      <section className="stack">
+        <div className="balance">
+          <p>Remaining balance · Demo loan</p>
+          <strong aria-live="polite">{money(remaining)}</strong>
+          <Progress
+            label="Instalments paid"
+            value={paid.length}
+            max={schedule.length}
           />
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {loans.map((l) => {
-            const outstanding = l.amount - l.amountRepaid;
-            const pct = Math.min(100, Math.round((l.amountRepaid / l.amount) * 100));
-            return (
-              <Card key={l.id} className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-mono text-[11px] text-ink-muted">{l.id}</p>
-                    <p className="font-display text-xl font-bold text-ink">{formatNaira(l.amount)}</p>
-                    <p className="mt-0.5 text-xs text-ink-muted">{l.purpose}</p>
-                  </div>
-                  <Badge tone={statusTone[l.status]}>{l.status}</Badge>
-                </div>
-                <div className="mt-4">
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-ink-muted">Repaid {formatNaira(l.amountRepaid)}</span>
-                    <span className="font-medium text-ink">{outstanding > 0 ? `${formatNaira(outstanding)} left` : 'Settled'}</span>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/[0.06]">
-                    <div className={`h-full rounded-full ${pct === 100 ? 'bg-success-500' : 'bg-brand-500'}`} style={{ width: `${pct}%` }} />
-                  </div>
-                  <p className="mt-1.5 text-[11px] text-ink-muted">
-                    {l.tenureMonths} months · {l.interestRate}% per month · next due {formatDate(l.nextDueDate)}
-                  </p>
-                </div>
-              </Card>
-            );
-          })}
+          <small>
+            {paid.length} of {schedule.length} paid · {money(total(paid))}{' '}
+            repaid
+          </small>
         </div>
-      )}
-
-      <Card className="flex items-start gap-3 p-5">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info-500" />
-        <p className="text-xs leading-relaxed text-ink-muted">
-          Loan decisions, credit scoring and disbursement are fully simulated for this prototype — no credit check is performed
-          and no money is lent.
-        </p>
-      </Card>
-
-      <Modal open={applyOpen} onClose={() => setApplyOpen(false)} title="Apply for a loan" subtitle={`Pre-approved up to ${formatNaira(eligibleLimit)}`}>
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            apply();
-          }}
+        <Row title="Loan amount" value={money(total(schedule))} />
+        {next ? (
+          <div className="stack">
+            <Row
+              title={'Due ' + formatDate(next.due)}
+              value={money(next.amount)}
+            />
+            <Pay item={next} />
+          </div>
+        ) : (
+          <p className="positive">Loan fully repaid</p>
+        )}
+        <div className="between">
+          <h2>Instalments</h2>
+          <button className="accent mobileCal" onClick={() => setOpen(true)}>
+            Calendar
+          </button>
+        </div>
+        <p>Illustrative schedule. Past payment dates and future instalments are estimates.</p>
+        <ol className="track">
+          {schedule.map((i) => (
+            <li key={i.number}>
+              <button
+                className={
+                  'between rule ' +
+                  (i.paid ? 'complete' : i === next ? 'due' : '')
+                }
+                onClick={() => {
+                  select(new Date(i.due));
+                  if (!window.matchMedia('(min-width: 1024px)').matches)
+                    setOpen(true);
+                }}
+              >
+                <span>
+                  {formatDate(i.due)}
+                  <small
+                    className={i.paid ? 'positive' : i === next ? 'accent' : ''}
+                  >
+                    {i.paid
+                      ? 'Paid'
+                      : i === next && processing
+                        ? 'Processing'
+                        : late(i.due)
+                          ? 'Overdue'
+                          : i === next
+                            ? 'Next payment'
+                            : 'Scheduled'}
+                  </small>
+                </span>
+                <strong>{money(i.amount)}</strong>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <button
+          className="soft"
+          disabled={hidden}
+          onClick={() => setApply(true)}
         >
-          <TextInput label="Amount (NGN)" required inputMode="numeric" value={form.amount} onChange={(v) => setForm({ ...form, amount: v })} placeholder="250,000" error={errors.amount} hint={`5% per month · ${tenureNum} months`} />
-          <SelectInput
-            label="Tenure"
-            value={form.tenure}
-            onChange={(v) => setForm({ ...form, tenure: v })}
-            options={[
-              { value: '3', label: '3 months' },
-              { value: '6', label: '6 months' },
-              { value: '9', label: '9 months' },
-              { value: '12', label: '12 months' },
-            ]}
+          Apply for a loan
+        </button>
+        {apply && <Application close={() => setApply(false)} />}
+        {applications.map((a, i) => (
+          <Row
+            key={i}
+            title={hidden ? 'Details hidden' : a}
+            value="Demo application"
           />
-          <TextInput label="Purpose" required value={form.purpose} onChange={(v) => setForm({ ...form, purpose: v })} placeholder="e.g. Shop expansion" error={errors.purpose} />
-          {amountNum >= 10_000 && amountNum <= eligibleLimit && (
-            <div className="flex items-center gap-3 rounded-lg bg-success-50 p-3.5">
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-success-600" />
-              <p className="text-xs leading-relaxed text-success-700">
-                Estimated repayment: about <strong>{formatNaira(estMonthly)}</strong> per month.
+        ))}
+        <details>
+          <summary>Original demo loan records</summary>
+          {myLoans().map((l) => (
+            <div key={l.id}>
+              <Row title={l.id + ' · ' + l.purpose} value={l.status} />
+              <Row
+                title={
+                  'Principal · ' +
+                  l.tenureMonths +
+                  ' months · ' +
+                  l.interestRate +
+                  '%'
+                }
+                value={money(l.amount)}
+              />
+              <Row title="Repaid" value={money(l.amountRepaid)} />
+              <Row title="Remaining" value={money(l.amount - l.amountRepaid)} />
+              <p>
+                Next due {formatDate(l.nextDueDate)}. No detailed schedule
+                supplied.
               </p>
             </div>
-          )}
-          <div className="flex justify-end gap-3 pt-1">
-            <Button variant="ghost" onClick={() => setApplyOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="secondary">Submit application</Button>
-          </div>
-        </form>
-      </Modal>
+          ))}
+        </details>
+        <Link to="/app/transactions" className="accent">
+          View activity
+        </Link>
+      </section>
+      <aside className="insight desktopOnly">
+        <h3>Repayment calendar</h3>
+        <Calendar selected={selected} onSelect={select} />
+      </aside>
+      {open && (
+        <Dialog title="Repayment calendar · Demo" close={() => setOpen(false)}>
+          <Calendar selected={selected} onSelect={select} />
+        </Dialog>
+      )}
     </div>
   );
 }
+

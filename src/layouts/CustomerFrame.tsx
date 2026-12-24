@@ -13,15 +13,17 @@ function Brand(){
   return <Link className="wordmark" to="/"><span>H</span> Heritage</Link>
 }
 
-function Surface({children}:{children:React.ReactNode}){
-  const [dark,setDark]=useState(()=>localStorage.getItem('heritage-theme')==='dark')
+type Theme = { dark:boolean; toggle:()=>void }
+function Surface({children,theme}:{children:React.ReactNode;theme?:Theme}){
+  const [localDark,setDark]=useState(()=>localStorage.getItem('heritage-theme')==='dark')
+  const dark=theme?.dark ?? localDark
   return <div className={dark?'bank night':'bank'}>
     <header><Brand/><small>Demo</small>
       <nav>{tabs.map(([path,label,Icon])=><NavLink key={label} end to={path?'/app/'+path:'/app'}><Icon size={18}/>{label}</NavLink>)}</nav>
-      <button aria-label="Dark mode" aria-pressed={dark} onClick={()=>{
+      <button aria-label="Dark mode" aria-pressed={dark} onClick={theme?.toggle ?? (()=>{
         localStorage.setItem('heritage-theme',dark?'light':'dark')
         setDark(!dark)
-      }}>{dark?<Sun/>:<Moon/>}</button>
+      })}>{dark?<Sun/>:<Moon/>}</button>
       <Link aria-label="Notifications" to="/app/notifications"><Bell/></Link>
       <Link aria-label="Profile" className="avatar" to="/app/profile">{demoCustomer.name.split(' ').map(n=>n[0]).join('')}</Link>
     </header>
@@ -30,8 +32,8 @@ function Surface({children}:{children:React.ReactNode}){
   </div>
 }
 
-export function CustomerFrame(){
-  return <Surface><Outlet/></Surface>
+export function CustomerFrame(theme:Theme){
+  return <Surface theme={theme}><Outlet/></Surface>
 }
 
 const steps:Record<string,[string,string,...[string,string][]]>={

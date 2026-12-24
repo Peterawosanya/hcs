@@ -1,4 +1,5 @@
-import { CustomerFrame, Access } from './layouts/CustomerFrame';
+import { customerRoute } from '@/pages/customer/routes';
+import { Access } from './layouts/CustomerFrame';
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Outlet, RouterProvider } from 'react-router-dom';
 import { AppProvider, ToastViewport } from '@/context/AppContext';
@@ -18,17 +19,6 @@ const Approvals = lazy(() => import('@/pages/admin/Approvals'));
 const Staff = lazy(() => import('@/pages/admin/Staff'));
 const Reports = lazy(() => import('@/pages/admin/Reports'));
 const Settings = lazy(() => import('@/pages/admin/Settings'));
-
-const CustomerHome = lazy(() => import('@/pages/customer/Home'));
-const Wallet = lazy(() => import('@/pages/customer/Wallet'));
-const Transfers = lazy(() => import('@/pages/customer/Transfers'));
-const Payments = lazy(() => import('@/pages/customer/Payments'));
-const CustomerSavings = lazy(() => import('@/pages/customer/Savings'));
-const MyLoans = lazy(() => import('@/pages/customer/MyLoans'));
-const CustomerTransactions = lazy(() => import('@/pages/customer/CustomerTransactions'));
-const MyAccounts = lazy(() => import('@/pages/customer/MyAccounts'));
-const Notifications = lazy(() => import('@/pages/customer/Notifications'));
-const Profile = lazy(() => import('@/pages/customer/Profile'));
 
 function Lazy({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<div className="py-10"><TableSpinner /></div>}>{children}</Suspense>;
@@ -63,22 +53,7 @@ const router = createBrowserRouter([
       { path: 'settings', element: <Lazy><Settings /></Lazy> },
     ],
   },
-  {
-    path: '/app',
-    element: <CustomerFrame />,
-    children: [
-      { index: true, element: <Lazy><CustomerHome /></Lazy> },
-      { path: 'accounts', element: <Lazy><MyAccounts /></Lazy> },
-      { path: 'wallet', element: <Lazy><Wallet /></Lazy> },
-      { path: 'transfers', element: <Lazy><Transfers /></Lazy> },
-      { path: 'payments', element: <Lazy><Payments /></Lazy> },
-      { path: 'savings', element: <Lazy><CustomerSavings /></Lazy> },
-      { path: 'loans', element: <Lazy><MyLoans /></Lazy> },
-      { path: 'transactions', element: <Lazy><CustomerTransactions /></Lazy> },
-      { path: 'notifications', element: <Lazy><Notifications /></Lazy> },
-      { path: 'profile', element: <Lazy><Profile /></Lazy> },
-    ],
-  },
+  customerRoute,
 ]);
 
 export default function App() {

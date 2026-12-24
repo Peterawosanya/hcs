@@ -1,168 +1,173 @@
 import { useState } from 'react';
-import { PiggyBank, Plus, Target, CheckCircle2, Info } from 'lucide-react';
-import { Badge, Button, Card, EmptyState, Modal, SelectInput, SimulatedNote, statusTone, TextInput } from '@/components/ui';
-import { useApp } from '@/context/AppContext';
-import { mySavings } from '@/data/customerDemo';
-import { formatDate, formatNaira } from '@/lib/format';
-import type { SavingsPlan } from '@/data/types';
-
+import { formatDate, randomRef } from '@/lib/format';
+import { useCustomer } from './useCustomer';
+import type { Goal } from './model';
+import { Dialog, Progress, Review } from './UI';
 export default function Savings() {
-  const { toast } = useApp();
-  const plans = mySavings();
-  const [createOpen, setCreateOpen] = useState(false);
-  const [topUp, setTopUp] = useState<SavingsPlan | null>(null);
-  const [form, setForm] = useState({ name: '', target: '', frequency: 'weekly' });
+  const { goals, setGoals, money, announce, hidden } = useCustomer();
+  const [create, setCreate] = useState(false);
+  const [goal, setGoal] = useState<Goal>();
   const [amount, setAmount] = useState('');
-  const [errors, setErrors] = useState<Record<string, string>>({});
-
-  const totalSaved = plans.reduce((s, p) => s + p.balance, 0);
-
-  const createPlan = () => {
-    const errs: Record<string, string> = {};
-    if (form.name.trim().length < 3) errs.name = 'Give your plan a name';
-    const target = Number(form.target.replace(/[^\d.]/g, ''));
-    if (!target || target < 5_000) errs.target = 'Minimum target is ₦5,000';
-    setErrors(errs);
-    if (Object.keys(errs).length) return;
-    setCreateOpen(false);
-    toast('success', 'Savings plan created (simulated)', `${form.name} · target ${formatNaira(target)} · ${form.frequency} auto-save.`);
-    setForm({ name: '', target: '', frequency: 'weekly' });
-    setErrors({});
-  };
-
-  const fundPlan = () => {
-    const value = Number(amount.replace(/[^\d.]/g, ''));
-    if (!value || value < 500) {
-      setErrors({ amount: 'Minimum top-up is ₦500' });
-      return;
-    }
-    setTopUp(null);
-    setAmount('');
-    setErrors({});
-    toast('success', 'Top-up successful (simulated)', `${formatNaira(value)} added to ${topUp?.name}.`);
-  };
-
+  const [review, setReview] = useState(false);
+  const [frequency, setFrequency] = useState<Goal['frequency']>('monthly');
   return (
-    <div className="space-y-5">
-      <div className="relative overflow-hidden rounded-2xl bg-ink p-6 text-white shadow-card md:p-8">
-        <div className="pointer-events-none absolute -right-12 -top-12 h-48 w-48 rounded-full bg-brand-500/25 blur-3xl" />
-        <div className="relative flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <p className="text-xs text-white/60">Total savings</p>
-            <p className="mt-2 font-display text-3xl font-bold">{formatNaira(totalSaved)}</p>
-            <p className="mt-1 text-xs text-white/50">{plans.length} plan{plans.length === 1 ? '' : 's'} · up to 10% p.a. interest</p>
-          </div>
-          <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-            <Plus className="h-4 w-4" /> Start a plan
-          </Button>
-        </div>
+    <div className="narrow stack">
+      <div className="between">
+        <h2>Savings goals</h2>
+        <button
+          className="soft"
+          disabled={hidden}
+          onClick={() => setCreate(true)}
+        >
+          New goal
+        </button>
       </div>
-
-      {plans.length === 0 ? (
-        <Card>
-          <EmptyState
-            icon={<PiggyBank className="h-5 w-5" />}
-            title="No savings plans yet"
-            body="Start a target plan and automate deposits daily, weekly or monthly. Your progress will show here."
-            action={
-              <Button variant="secondary" onClick={() => setCreateOpen(true)}>
-                <Plus className="h-4 w-4" /> Start a plan
-              </Button>
-            }
-          />
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {plans.map((p) => {
-            const pct = Math.min(100, Math.round((p.balance / p.target) * 100));
-            return (
-              <Card key={p.id} className="p-5">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-brand-50 text-brand-600">
-                      <Target className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="font-semibold text-ink">{p.name}</p>
-                      <p className="text-[11px] capitalize text-ink-muted">{p.frequency} auto-save · matures {formatDate(p.maturityDate)}</p>
-                    </div>
-                  </div>
-                  <Badge tone={statusTone[p.status]}>{p.status}</Badge>
-                </div>
-                <div className="mt-4">
-                  <div className="flex items-end justify-between">
-                    <p className="font-display text-xl font-bold text-ink">{formatNaira(p.balance)}</p>
-                    <p className="text-xs text-ink-muted">of {formatNaira(p.target)}</p>
-                  </div>
-                  <div className="mt-2 h-2 overflow-hidden rounded-full bg-black/[0.06]">
-                    <div className="h-full rounded-full bg-brand-500 transition-all" style={{ width: `${pct}%` }} />
-                  </div>
-                  <p className="mt-1.5 text-[11px] font-medium text-brand-600">{pct}% of target</p>
-                </div>
-                <Button variant="ghost" size="sm" className="mt-4 w-full" onClick={() => setTopUp(p)}>
-                  <Plus className="h-3.5 w-3.5" /> Top up this plan
-                </Button>
-              </Card>
-            );
-          })}
-        </div>
+      {goals.map((g) => (
+        <section key={g.id}>
+          <div className="between">
+            <b>{g.name}</b>
+            <strong>{money(g.balance)}</strong>
+          </div>
+          <Progress label={g.name} max={g.target} value={g.balance} />
+          <div className="between">
+            <p>
+              {g.frequency} · Target {money(g.target)}
+            </p>
+            <button
+              disabled={hidden}
+              className="accent"
+              onClick={() => {
+                setAmount('');
+                setGoal(g);
+              }}
+            >
+              Top up
+            </button>
+          </div>
+          {g.planned && g.target > g.balance && (
+            <small>
+              Planned · {formatDate(g.planned.date)} ·{' '}
+              {money(Math.min(g.planned.amount, g.target - g.balance))}
+            </small>
+          )}
+        </section>
+      ))}
+      {!goals.length && <p>Set a target to start saving.</p>}
+      {create && (
+        <Dialog title="New goal" close={() => setCreate(false)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              setGoals((list) => [
+                ...list,
+                {
+                  id: randomRef('GOAL'),
+                  name: String(data.get('name')).trim(),
+                  balance: 0,
+                  frequency,
+                  target: Number(data.get('target')),
+                },
+              ]);
+              setCreate(false);
+              announce('Demo goal added');
+            }}
+          >
+            <label>
+              Goal name
+              <input
+                name="name"
+                required
+                minLength={3}
+                pattern=".*\S.*\S.*\S.*"
+              />
+            </label>
+            <label>
+              Target (₦)
+              <input
+                type="number"
+                required
+                min={5000}
+                step="0.01"
+                name="target"
+              />
+            </label>
+            <label>
+              Frequency
+              <select
+                value={frequency}
+                onChange={(e) =>
+                  setFrequency(e.target.value as Goal['frequency'])
+                }
+              >
+                {['daily', 'weekly', 'monthly'].map((f) => (
+                  <option key={f}>{f}</option>
+                ))}
+              </select>
+            </label>
+            <button className="primary">Create plan</button>
+          </form>
+        </Dialog>
       )}
-
-      <Card className="flex items-start gap-3 p-5">
-        <Info className="mt-0.5 h-4 w-4 shrink-0 text-info-500" />
-        <div>
-          <p className="text-sm font-semibold text-ink">Auto-save never overdrafts you</p>
-          <p className="mt-0.5 text-xs leading-relaxed text-ink-muted">
-            Scheduled deductions are skipped when your wallet balance is too low, and you can pause a plan at any time.
-          </p>
-          <SimulatedNote className="mt-2" />
-        </div>
-      </Card>
-
-      <Modal open={createOpen} onClose={() => setCreateOpen(false)} title="Start a savings plan" subtitle="Automated deposits towards a goal (simulated)">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            createPlan();
+      {goal && !review && (
+        <Dialog title={'Top up ' + goal.name} close={() => setGoal(undefined)}>
+          <form
+            className="stack"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setReview(true);
+            }}
+          >
+            <label>
+              Amount (₦)
+              <input
+                type="number"
+                required
+                step="0.01"
+                min={500}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
+            <button className="primary">Review top-up</button>
+          </form>
+        </Dialog>
+      )}
+      {goal && review && (
+        <Review
+          move={{
+            type: 'debit',
+            channel: 'savings',
+            narration: 'Savings · ' + goal.name,
+            amount: Number(amount),
+            fee: 0,
           }}
-        >
-          <TextInput label="Plan name" required value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Rent Fund" error={errors.name} />
-          <TextInput label="Target amount (NGN)" required inputMode="numeric" value={form.target} onChange={(v) => setForm({ ...form, target: v })} placeholder="250,000" error={errors.target} hint="Minimum ₦5,000" />
-          <SelectInput
-            label="Auto-save frequency"
-            value={form.frequency}
-            onChange={(v) => setForm({ ...form, frequency: v })}
-            options={[
-              { value: 'daily', label: 'Daily' },
-              { value: 'weekly', label: 'Weekly' },
-              { value: 'monthly', label: 'Monthly' },
-            ]}
-          />
-          <div className="flex justify-end gap-3 pt-1">
-            <Button variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button type="submit" variant="secondary">Create plan</Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={!!topUp} onClose={() => { setTopUp(null); setErrors({}); }} title={`Top up ${topUp?.name ?? ''}`} subtitle="Moves money from your wallet (simulated)">
-        <form
-          className="space-y-4"
-          onSubmit={(e) => {
-            e.preventDefault();
-            fundPlan();
+          close={() => {
+            setGoal(undefined);
+            setReview(false);
           }}
-        >
-          <TextInput label="Amount (NGN)" required inputMode="numeric" value={amount} onChange={setAmount} placeholder="10,000" error={errors.amount} />
-          <div className="flex justify-end gap-3 pt-1">
-            <Button variant="ghost" onClick={() => { setTopUp(null); setErrors({}); }}>Cancel</Button>
-            <Button type="submit" variant="secondary">
-              <CheckCircle2 className="h-4 w-4" /> Top up
-            </Button>
-          </div>
-        </form>
-      </Modal>
+          done={() =>
+            setGoals((list) =>
+              list.map((g) =>
+                g.id === goal.id
+                  ? {
+                      ...g,
+                      balance: g.balance + Number(amount),
+                      planned:
+                        g.planned && g.planned.amount > Number(amount)
+                          ? {
+                              ...g.planned,
+                              amount: g.planned.amount - Number(amount),
+                            }
+                          : undefined,
+                    }
+                  : g,
+              ),
+            )
+          }
+        />
+      )}
     </div>
   );
 }

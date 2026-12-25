@@ -6,7 +6,7 @@ import { MenuLink } from './UI';
 export default function Wallet() {
   const [query] = useSearchParams();
   const [withdraw, setWithdraw] = useState(query.get('flow') === 'withdraw');
-  const [source, setSource] = useState('Bank transfer');
+  const [source, setSource] = useState(withdraw ? 'Linked bank account' : 'Bank transfer');
   const { profile } = useCustomer();
   const sources = withdraw
     ? ['Linked bank account', 'HCS agent cash-out']

@@ -36,7 +36,7 @@ export default function Customers() {
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<Customer | null>(null);
   const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', phone: '' });
+  const [form, setForm] = useState({ name: 'Demo User', email: 'demo@example.invalid', phone: '00000000123' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function Customers() {
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setAddOpen(false);
-    setForm({ name: '', email: '', phone: '' });
+    setForm({ name: 'Demo User', email: 'demo@example.invalid', phone: '00000000123' });
     setErrors({});
     toast('success', 'Customer onboarded', `${form.name} was added with a provisional Tier 1 account.`);
   };
@@ -207,9 +207,9 @@ export default function Customers() {
             submitNew();
           }}
         >
-          <TextInput label="Full name" required value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Adebayo Ogunlesi" error={errors.name} />
-          <TextInput label="Email address" required type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="customer@mail.com" error={errors.email} />
-          <TextInput label="Phone number" required type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} placeholder="0803 000 0000" error={errors.phone} />
+          <TextInput readOnly={__BOARD_DEMO__} label="Full name" required value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Adebayo Ogunlesi" error={errors.name} />
+          <TextInput readOnly={__BOARD_DEMO__} label="Email address" required type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="customer@mail.com" error={errors.email} />
+          <TextInput readOnly={__BOARD_DEMO__} label="Phone number" required type="tel" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} placeholder="0803 000 0000" error={errors.phone} />
           <div className="rounded-lg bg-warning-50 p-3 text-[11px] leading-relaxed text-warning-700">
             Demonstration only — no real account is created and no personal data is stored.
           </div>

@@ -14,7 +14,7 @@ export default function Home(){
   const {simulatedBalance,toast}=useApp()
   const {hidden,setHidden:hide,money,activity,goals,schedule,next,remaining}=useCustomer()
   const [forecast,setForecast]=useState(false)
-  const showFixtures=import.meta.env.DEV
+  const showFixtures=(import.meta.env.DEV || __BOARD_DEMO__)
   const now=new Date()
   const monthly=activity.filter(t=>t.status==='successful' && new Date(t.createdAt).getMonth()===now.getMonth() && new Date(t.createdAt).getFullYear()===now.getFullYear())
   const sum=(type:string)=>total(monthly.filter(t=>t.type===type))

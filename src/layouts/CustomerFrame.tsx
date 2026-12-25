@@ -18,14 +18,14 @@ function Surface({children,theme}:{children:React.ReactNode;theme?:Theme}){
   const [localDark,setDark]=useState(()=>localStorage.getItem('heritage-theme')==='dark')
   const dark=theme?.dark ?? localDark
   return <div className={dark?'bank night':'bank'}>
-    <header><Brand/><small>{import.meta.env.DEV && "Test data"}</small>
+    <header><Brand/><small>{(import.meta.env.DEV || __BOARD_DEMO__) && "Test data"}</small>
       <nav>{tabs.map(([path,label,Icon])=><NavLink key={label} end to={path?'/app/'+path:'/app'}><Icon size={18}/>{label}</NavLink>)}</nav>
       <button aria-label="Dark mode" aria-pressed={dark} onClick={theme?.toggle ?? (()=>{
         localStorage.setItem('heritage-theme',dark?'light':'dark')
         setDark(!dark)
       })}>{dark?<Sun/>:<Moon/>}</button>
       <Link aria-label="Notifications" to="/app/notifications"><Bell/></Link>
-      <Link aria-label="Profile" className="avatar" to="/app/profile">{import.meta.env.PROD ? "H" : demoCustomer.name.split(' ').map(n=>n[0]).join('')}</Link>
+      <Link aria-label="Profile" className="avatar" to="/app/profile">{(import.meta.env.PROD && !__BOARD_DEMO__) ? "H" : demoCustomer.name.split(' ').map(n=>n[0]).join('')}</Link>
     </header>
     <main>{children}</main>
     <footer><Link to="/app/accounts">Accounts</Link><Link to="/app/savings">Savings</Link><Link to="/app/transactions">Activity</Link></footer>

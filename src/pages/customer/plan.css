@@ -45,4 +45,4 @@
 .bank .movement div:first-of-type {min-width:0}
 .bank .movement div:last-child {max-width:49%}
 @media(max-width:999px){.bank nav{padding-bottom:calc(13px + env(safe-area-inset-bottom))}.bank nav a{min-width:48px}}
-@media(max-width:370px){.bank header{gap:7px}.bank .wordmark{font-size:16px}.bank header small{font-size:10px}.hc .wealth{padding:15px}.hc .wealth .between{font-size:12px}}
+@media(max-width:370px){.bank header{gap:7px}.bank header small{font-size:10px}.hc .wealth{padding:15px}.hc .wealth .between{font-size:12px}}

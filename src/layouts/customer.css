@@ -4,9 +4,7 @@
 .bank header,.bank nav{background:var(--paper);border-bottom:1px solid var(--line)}
 .bank header{height:72px;padding:0 max(4%,(100% - 1120px)/2);gap:16px}
 .bank header svg,.panel svg.lucide{width:19px;height:19px}
-.wordmark{font-size:21px;letter-spacing:-1px;font-weight:800}
-.wordmark span,.avatar,.movement span{display:grid;place-items:center;background:#ff731c;color:black;width:34px;height:34px;border-radius:50%}
-.wordmark span{border-radius:9px;transform:skew(-9deg);font-weight:900}
+.avatar,.movement span{display:grid;place-items:center;background:#ff731c;color:black;width:34px;height:34px;border-radius:50%}
 .bank small{color:var(--accent);font-weight:bold;margin-right:auto}
 .bank .avatar{background:var(--bg);color:var(--fg);justify-content:center;font-size:12px;font-weight:bold}
 .bank nav{position:fixed;bottom:0;left:0;right:0;z-index:20;justify-content:space-around;padding:13px 4px;border-top:1px solid var(--line)}
@@ -68,5 +66,5 @@
 .bank main{margin-top:36px}
 .movement{gap:15px;font-size:15px}
 }
-@media(max-width:380px){.bank header{gap:9px}.panel{padding:16px}.wordmark{font-size:18px}}
+@media(max-width:380px){.bank header{gap:9px}.panel{padding:16px}}
 

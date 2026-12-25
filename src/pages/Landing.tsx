@@ -1,6 +1,6 @@
+import { HeritageLogo } from '@/components/HeritageLogo';
 import { Link } from 'react-router-dom';
 import {
-  Building2,
   ShieldCheck,
   ArrowRight,
   LayoutDashboard,
@@ -51,15 +51,9 @@ export default function Landing() {
       {/* Nav */}
       <header className="sticky top-0 z-30 border-b border-black/5 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 md:px-6">
-          <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500">
-              <Building2 className="h-5 w-5 text-white" strokeWidth={2.2} />
-            </span>
-            <span className="leading-tight">
-              <span className="block font-display text-sm font-bold tracking-tight text-ink">Heritage Credit</span>
-              <span className="block text-[10px] font-semibold uppercase tracking-[0.18em] text-ink-muted">Solution</span>
-            </span>
-          </div>
+          <Link to="/" aria-label="Heritage Credit Solutions Limited home">
+            <HeritageLogo className="w-20 sm:w-24" />
+          </Link>
           <div className="flex items-center gap-2 sm:gap-3">
             <Link
               to="/access"
@@ -180,7 +174,7 @@ export default function Landing() {
       <footer className="border-t border-black/5 bg-white py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-4 text-xs text-ink-muted md:flex-row md:px-6">
           <span className="flex items-center gap-2">
-            <Building2 className="h-4 w-4 text-brand-500" />             Heritage Credit Solution — credit, savings and customer banking
+            Heritage Credit Solution — credit, savings and customer banking
           </span>
           <span>Deposits insured by NDIC (illustrative) · Demo build {new Date().getFullYear()}</span>
         </div>

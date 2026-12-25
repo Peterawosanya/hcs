@@ -1,6 +1,7 @@
 ﻿import { useState } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Bell, Moon, Sun, House, Landmark, TrendingUp, ArrowLeftRight, UserRound } from 'lucide-react'
+import { HeritageLogo } from '@/components/HeritageLogo'
 import { demoCustomer } from '@/data/customerDemo'
 import './customer.css'
 
@@ -10,7 +11,7 @@ const tabs = [
 ] as const
 
 function Brand(){
-  return <Link className="wordmark" to="/"><span>H</span> Heritage</Link>
+  return <Link to="/" aria-label="Heritage Credit Solutions Limited home"><HeritageLogo className="w-20" /></Link>
 }
 
 type Theme = { dark:boolean; toggle:()=>void }

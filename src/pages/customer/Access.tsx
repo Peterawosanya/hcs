@@ -1,6 +1,7 @@
 ﻿import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Fingerprint, Landmark, IdCard, LockKeyhole, Moon, ScanFace, Sun } from 'lucide-react';
+import { HeritageLogo } from '@/components/HeritageLogo';
 import './access.css';
 
 const preview = (import.meta.env.DEV || __BOARD_DEMO__);
@@ -57,7 +58,7 @@ function Journey({first}:{first:Step}) {
   return <div className="entry" data-dark={dark}>
     <div className="entryFrame">
       <header>
-        <Link to="/login" aria-label="Heritage sign in"><i>H</i> Heritage</Link>
+        <Link to="/login" aria-label="Heritage sign in"><HeritageLogo className="w-24" /></Link>
         <button aria-label="Dark mode" aria-pressed={dark} onClick={()=>{
           localStorage.setItem('heritage-theme',dark?'light':'dark');setDark(!dark);
         }}>{dark?<Sun/>:<Moon/>}</button>
@@ -65,7 +66,6 @@ function Journey({first}:{first:Step}) {
       <aside aria-hidden="true">
         <svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
           <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg>
-        <div><i>H</i><span>Heritage</span></div>
       </aside>
       <main>
         {step!=='login' && (history.length>1 ?

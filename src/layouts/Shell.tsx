@@ -15,7 +15,6 @@ import {
   Settings,
   Menu,
   X,
-  Building2,
   Home,
   CreditCard,
   Send,
@@ -27,26 +26,13 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import { useApp } from '@/context/AppContext';
+import { HeritageLogo } from '@/components/HeritageLogo';
 import { Avatar } from '@/components/ui';
 
 /* ---------- Logo ---------- */
 
-export function Logo({ dark = false }: { dark?: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-500 shadow-soft">
-        <Building2 className="h-5 w-5 text-white" strokeWidth={2.2} />
-      </span>
-      <span className="leading-tight">
-        <span className={`block font-display text-sm font-bold tracking-tight ${dark ? 'text-white' : 'text-ink'}`}>
-          Heritage Credit
-        </span>
-        <span className={`block text-[10px] font-semibold uppercase tracking-[0.18em] ${dark ? 'text-white/50' : 'text-ink-muted'}`}>
-          Solution
-        </span>
-      </span>
-    </div>
-  );
+export function Logo() {
+  return <HeritageLogo className="w-24" />;
 }
 
 /* ---------- Nav config ---------- */
@@ -109,8 +95,8 @@ function Sidebar({
           open ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="flex h-16 items-center justify-between px-5">
-          <Logo dark />
+        <div className="flex h-20 items-center justify-between px-5">
+          <Logo />
           <button onClick={onClose} className="rounded-md p-1 text-white/60 hover:text-white lg:hidden" aria-label="Close menu">
             <X className="h-5 w-5" />
           </button>

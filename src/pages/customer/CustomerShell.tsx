@@ -1,3 +1,4 @@
+import { HeritageLogo } from '@/components/HeritageLogo';
 import { CustomerFrame } from '@/layouts/CustomerFrame';
 import { Suspense, useState, useEffect, useRef } from 'react';
 import {
@@ -29,14 +30,6 @@ import { RepaymentReview } from './Repayments';
 import './customer.css';
 import './plan.css';
 
-function Mark() {
-  return (
-    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden>
-      <path fill="var(--orange)" d="M3 4h8v9h10V4h8v24h-8V18H11v10H3Z" />
-      <path d="M13 13h6l-6 5z" fill="var(--paper)" />
-    </svg>
-  );
-}
 const links = [
   ['', 'Home', House],
   ['loans', 'Loans', CalendarDays],
@@ -123,9 +116,8 @@ export function CustomerShell() {
           Skip to content
         </button>
         <aside className="side">
-          <Link className="brand line" to="/app">
-            <Mark />
-            Heritage
+          <Link className="brand line" to="/app" aria-label="Heritage customer home">
+            <HeritageLogo className="w-32" />
           </Link>
           <nav aria-label="Main">
             {links.map(([path, label, Icon], i) => (
@@ -151,7 +143,7 @@ export function CustomerShell() {
         <section className="workspace">
           <header className="between top">
             <h1 className="line">
-              <Mark />
+              <span aria-hidden="true" className="shrink-0 lg:hidden"><HeritageLogo className="w-12" /></span>
               {title}
             </h1>
             <div className="line">

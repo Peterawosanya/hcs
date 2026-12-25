@@ -1,5 +1,5 @@
 ﻿import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Fingerprint, Landmark, IdCard, LockKeyhole, Moon, ScanFace, Sun } from 'lucide-react';
 import './access.css';
 
@@ -29,6 +29,14 @@ function Journey({first}:{first:Step}) {
   const [method,setMethod]=useState<'BVN'|'NIN'>('BVN');
   const [consent,agree]=useState(false);
   const [code,setCode]=useState('');
+  const [demoPin,setDemoPin]=useState('');
+  const [demoError,setDemoError]=useState(false);
+  const navigate=useNavigate();
+  // Temporary management preview only; this is not authentication.
+  function demoLogin(){
+    if(demoPin==='1') navigate('/app');
+    else setDemoError(true);
+  }
   const [dark,setDark]=useState(()=>localStorage.getItem('heritage-theme')==='dark');
   const title=useRef<HTMLHeadingElement>(null);
   const recovering=first==='recover';
@@ -66,13 +74,14 @@ function Journey({first}:{first:Step}) {
         {first==='signup' && progress>=0 && <div className="stage">Step {progress+1} of 5<progress max={5} value={progress+1}/></div>}
         <h1 ref={title} tabIndex={-1}>{heading}<em>.</em></h1>
         {phone && <>
-          <p>{step==='login'?'Sign in with your phone number and PIN.':step==='signup'?'Start with your Nigerian mobile number.':'Use the mobile number linked to your account.'}</p>
-          <label>Phone number<span className="entryField"><b>+234</b><input type="tel" readOnly disabled={!preview} value={preview?'••• ••• 0123':''} placeholder="Phone number"/></span></label>
+          <p>{step==='login'?'Management demo: use the test number and PIN 1. Do not enter real credentials.':step==='signup'?'Start with your Nigerian mobile number.':'Use the mobile number linked to your account.'}</p>
+          <label>Phone number<span className="entryField"><b>+234</b><input type="tel" readOnly disabled={!preview && step!=='login'} value={preview || step==='login'?'••• ••• 0123':''} placeholder="Phone number"/></span></label>
           {step==='login' && <>
-            <label>Login PIN<span className="entryField"><LockKeyhole/><input type="password" readOnly disabled={!preview} value={preview?'••••••':''} placeholder="Enter your PIN"/></span></label>
+            <label>Login PIN<span className="entryField"><LockKeyhole/><input type="password" inputMode="numeric" autoComplete="off" value={demoPin} onChange={e=>{setDemoPin(e.target.value);setDemoError(false)}} onKeyDown={e=>{if(e.key==='Enter') demoLogin()}} placeholder="Enter demo PIN" aria-invalid={demoError}/></span></label>
             <Link className="forgot" to="/recover">Forgot PIN?</Link>
           </>}
-          {preview && step==='login' ? <Link className="forward" to="/app">Open test account <ArrowRight/></Link>
+          {step==='login' && demoError && <p role="alert">Incorrect demo PIN. Use 1.</p>}
+          {step==='login' ? <button type="button" className="forward" onClick={demoLogin}>Demo sign in <ArrowRight/></button>
             : action(step==='login'?'Sign in':'Continue','code')}
           {step==='login' && <button className="alternate" disabled={!preview} onClick={()=>go('passkey')}><Fingerprint/>Sign in with a passkey</button>}
           {step!=='recover' && <div className="swap">{step==='login'?'New to Heritage?':'Already registered?'} <Link to={step==='login'?'/signup':'/login'}>{step==='login'?'Create account':'Sign in'}</Link></div>}
@@ -118,7 +127,7 @@ function Journey({first}:{first:Step}) {
           {action('Preview passkey','complete')}
         </>}
         {step==='complete' && <><p>No account, credentials or identity status have changed.</p><Link className="forward" to="/login">Return to sign in</Link></>}
-        <footer><LockKeyhole size={15}/>{preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
+        <footer><LockKeyhole size={15}/>{step==='login'?'Management demo only. No real authentication or banking transactions.':preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
       </main>
     </div>
   </div>;

@@ -3,7 +3,8 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Fingerprint, Landmark, IdCard, LockKeyhole, Moon, ScanFace, Sun } from 'lucide-react';
 import './access.css';
 
-const preview = import.meta.env.DEV;
+// Hosted management demos must explicitly opt in at build time.
+const preview = import.meta.env.DEV || import.meta.env.VITE_DEMO_MODE === 'true';
 const labels = {
   login: 'Welcome back', signup: 'Create your account', recover: 'Recover access',
   code: 'Check your phone', identity: 'Verify your identity', face: 'Face check',
@@ -72,7 +73,7 @@ function Journey({first}:{first:Step}) {
             <label>Login PIN<span className="entryField"><LockKeyhole/><input type="password" readOnly disabled={!preview} value={preview?'••••••':''} placeholder="Enter your PIN"/></span></label>
             <Link className="forgot" to="/recover">Forgot PIN?</Link>
           </>}
-          {preview && step==='login' ? <Link className="forward" to="/app">Open test account <ArrowRight/></Link>
+          {preview && step==='login' ? <Link className="forward" to="/app">Demo login <ArrowRight/></Link>
             : action(step==='login'?'Sign in':'Continue','code')}
           {step==='login' && <button className="alternate" disabled={!preview} onClick={()=>go('passkey')}><Fingerprint/>Sign in with a passkey</button>}
           {step!=='recover' && <div className="swap">{step==='login'?'New to Heritage?':'Already registered?'} <Link to={step==='login'?'/signup':'/login'}>{step==='login'?'Create account':'Sign in'}</Link></div>}
@@ -118,7 +119,7 @@ function Journey({first}:{first:Step}) {
           {action('Preview passkey','complete')}
         </>}
         {step==='complete' && <><p>No account, credentials or identity status have changed.</p><Link className="forward" to="/login">Return to sign in</Link></>}
-        <footer><LockKeyhole size={15}/>{preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
+        <footer><LockKeyhole size={15}/>{preview?'Demo mode — simulated account only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
       </main>
     </div>
   </div>;

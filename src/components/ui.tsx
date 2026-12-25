@@ -166,6 +166,7 @@ export function TextInput({
   hint,
   required,
   inputMode,
+  readOnly,
   maxLength,
 }: {
   value: string;
@@ -176,6 +177,7 @@ export function TextInput({
   error?: string;
   hint?: string;
   required?: boolean;
+  readOnly?: boolean;
   inputMode?: 'text' | 'numeric' | 'decimal' | 'tel' | 'email';
   maxLength?: number;
 }) {
@@ -190,6 +192,7 @@ export function TextInput({
       <input
         type={type}
         value={value}
+        readOnly={readOnly}
         inputMode={inputMode}
         maxLength={maxLength}
         placeholder={placeholder}

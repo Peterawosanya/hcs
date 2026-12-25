@@ -34,7 +34,7 @@ function AdminShell() {
 
 const router = createBrowserRouter([
   ...['/access','/login','/signup','/recover','/verify','/app/access'].map(path => ({path,element:<Access/>})),
-  { path: '/', element: import.meta.env.DEV ? <Landing /> : <Navigate to="/login" replace /> },
+  { path: '/', element: (import.meta.env.DEV || __BOARD_DEMO__) ? <Landing /> : <Navigate to="/login" replace /> },
   {
     path: '/admin',
     element: <AdminShell />,
@@ -59,6 +59,11 @@ const router = createBrowserRouter([
 export default function App() {
   return (
     <AppProvider>
+      {__BOARD_DEMO__ && (
+        <a href="/" className="block bg-emerald-950 py-1 text-center text-xs font-semibold text-white">
+          Board demo · Synthetic data only · Switch portal
+        </a>
+      )}
       <RouterProvider router={router} />
       <ToastViewport />
     </AppProvider>

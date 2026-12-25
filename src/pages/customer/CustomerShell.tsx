@@ -73,7 +73,7 @@ export function CustomerShell() {
   const story = import.meta.env.DEV ? query.get('state') : null;
   const theme = import.meta.env.DEV ? query.get('theme') : null;
   const isDark = theme ? theme === 'dark' : dark;
-  const unread = import.meta.env.PROD ? 0 : notices.filter((n) => !n.read).length;
+  const unread = (import.meta.env.PROD && !__BOARD_DEMO__) ? 0 : notices.filter((n) => !n.read).length;
   useEffect(() => {
 
     window.scrollTo(0, 0);
@@ -141,9 +141,9 @@ export function CustomerShell() {
             ))}
           </nav>
           <Link className="line person" to="/app/profile">
-            <b>{import.meta.env.DEV ? initials(profile.name) : 'H'}</b>
+            <b>{(import.meta.env.DEV || __BOARD_DEMO__) ? initials(profile.name) : 'H'}</b>
             <span>
-              {import.meta.env.DEV ? profile.name : 'Profile'}
+              {(import.meta.env.DEV || __BOARD_DEMO__) ? profile.name : 'Profile'}
               <small>Personal account</small>
             </span>
           </Link>
@@ -155,7 +155,7 @@ export function CustomerShell() {
               {title}
             </h1>
             <div className="line">
-              {import.meta.env.DEV && <span className="demo">Test data</span>}
+              {(import.meta.env.DEV || __BOARD_DEMO__) && <span className="demo">Test data</span>}
               <button
                 className="iconBtn"
                 aria-label={isDark ? 'Use light theme' : 'Use dark theme'}
@@ -198,7 +198,7 @@ export function CustomerShell() {
                 </div>
               )}
               <Suspense fallback={<Skeleton />}>
-                {import.meta.env.PROD && !['invest','move'].includes(view) ? (
+                {(import.meta.env.PROD && !__BOARD_DEMO__) && !['invest','move'].includes(view) ? (
                   <div className="narrow stack"><h2>{title} unavailable</h2><p>Account services are not connected yet.</p><Link className="soft" to="/app">Back to Home</Link></div>
                 ) : customer.hidden &&
                 ['cards', 'wallet', 'transfers', 'payments'].includes(view) ? (

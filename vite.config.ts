@@ -2,9 +2,22 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { fileURLToPath, URL } from 'node:url';
 
-// https://vitejs.dev/config/
+// Vercel supplies the Git ref automatically. Local QA can opt in without changing PROD.
+const boardDemo = process.env.VERCEL_GIT_COMMIT_REF === 'staging' ||
+  (!process.env.VERCEL && process.env.HCS_BOARD_DEMO === '1');
+
 export default defineConfig({
-  plugins: [react()],
+  define: { __BOARD_DEMO__: JSON.stringify(boardDemo) },
+  plugins: [react(), {
+    name: 'board-demo-isolation',
+    apply: 'build',
+    transformIndexHtml(html) {
+      if (!boardDemo) return html;
+      return html.replace('<head>', `<head>
+    <meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; object-src 'none'">`)
+        .replaceAll('Heritage Credit Solution', 'Heritage Credit Solution · Board Demo');
+    },
+  }],
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

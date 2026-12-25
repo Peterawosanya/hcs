@@ -59,7 +59,7 @@ export default function Profile() {
       <Link className="soft" to="/login">
         Return to sign in
       </Link>
-      {import.meta.env.VITE_CUSTOMER_ONLY !== 'true' && (
+      {(__BOARD_DEMO__ || import.meta.env.VITE_CUSTOMER_ONLY !== 'true') && (
         <Link className="muted" to="/admin" onClick={() => setPortal('admin')}>
           Switch demo portal
         </Link>
@@ -84,7 +84,12 @@ export default function Profile() {
             {(['phone', 'city', 'address'] as const).map((field) => (
               <label key={field}>
                 {field[0].toUpperCase() + field.slice(1)}
-                <input
+                {__BOARD_DEMO__ ? (
+                  <select name={field} defaultValue={p[field]}>
+                    <option>{p[field]}</option>
+                    <option>{{phone: '00000000123', city: 'Lagos', address: '1 Sample Street'}[field]}</option>
+                  </select>
+                ) : <input
                   required
                   pattern={
                     field === 'phone'
@@ -93,7 +98,7 @@ export default function Profile() {
                   }
                   defaultValue={p[field]}
                   name={field}
-                />
+                />}
               </label>
             ))}
             <button className="primary">Save changes</button>

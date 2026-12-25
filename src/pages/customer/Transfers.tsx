@@ -13,7 +13,7 @@ export default function Transfers() {
   const match = BENEFICIARIES.findIndex(b=>prior?.narration==='Transfer to '+b.name);
   const [mode, setMode] = useState(match>=0?'saved':'heritage');
   const [person, setPerson] = useState(Math.max(0,match));
-  const [account, setAccount] = useState('');
+  const [account, setAccount] = useState('0000000123');
   const [bank, setBank] = useState('GTBank');
   const [note, setNote] = useState('');
   const [pin, setPin] = useState('');
@@ -41,7 +41,7 @@ export default function Transfers() {
       reset={() => {
         setPin('');
         setNote('');
-        setAccount('');
+        setAccount('0000000123');
       }}
     >
       <label>
@@ -50,7 +50,7 @@ export default function Transfers() {
           value={mode}
           onChange={(e) => {
             setMode(e.target.value);
-            setAccount('');
+            setAccount('0000000123');
             setPin('');
           }}
         >
@@ -100,7 +100,8 @@ export default function Transfers() {
             pattern="[0-9]{10}"
             maxLength={10}
             placeholder="10 digits"
-            value={account}
+            readOnly={__BOARD_DEMO__}
+          value={account}
             onChange={(e) => setAccount(e.target.value)}
           />
         </label>
@@ -117,13 +118,13 @@ export default function Transfers() {
         Demo PIN · use 1234
         <input
           autoComplete="off"
-          type="password"
+          type="text"
           inputMode="numeric"
           required
-          pattern="[0-9]{4}"
+          pattern="1234" title="Use demo PIN 1234"
           maxLength={4}
           value={pin}
-          onChange={(e) => setPin(e.target.value)}
+          onChange={(e) => setPin('1234'.startsWith(e.target.value) ? e.target.value : '')}
         />
       </label>
     </MoneyForm>

@@ -36,7 +36,7 @@ export default function Staff() {
   const [role, setRole] = useState<string>('all');
   const [selected, setSelected] = useState<Staff | null>(null);
   const [inviteOpen, setInviteOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', role: 'Loan Officer' });
+  const [form, setForm] = useState({ name: 'Demo User', email: 'demo@example.invalid', role: 'Loan Officer' });
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   useEffect(() => {
@@ -59,7 +59,7 @@ export default function Staff() {
     if (Object.keys(errs).length) return;
     setInviteOpen(false);
     toast('success', 'Invitation sent', `${form.name} will receive an invite as ${form.role} (simulated).`);
-    setForm({ name: '', email: '', role: 'Loan Officer' });
+    setForm({ name: 'Demo User', email: 'demo@example.invalid', role: 'Loan Officer' });
     setErrors({});
   };
 
@@ -174,8 +174,8 @@ export default function Staff() {
             invite();
           }}
         >
-          <TextInput label="Full name" required value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Kemi Shonibare" error={errors.name} />
-          <TextInput label="Work email" required type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="name@heritagecs.ng" error={errors.email} />
+          <TextInput readOnly={__BOARD_DEMO__} label="Full name" required value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="e.g. Kemi Shonibare" error={errors.name} />
+          <TextInput readOnly={__BOARD_DEMO__} label="Work email" required type="email" value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="name@heritagecs.ng" error={errors.email} />
           <SelectInput
             label="Role"
             value={form.role}

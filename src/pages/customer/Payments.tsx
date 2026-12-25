@@ -44,7 +44,7 @@ export default function Payments() {
     () => BILLS.find((b) => b.id === query.get('service') || b.providers.includes(previous ?? '') || b.label.startsWith(last?.narration ?? '---')) ?? BILLS[0],
   );
   const [provider, setProvider] = useState(previous && bill.providers.includes(previous) ? previous : bill.providers[0]);
-  const [number, setNumber] = useState('');
+  const [number, setNumber] = useState('00000000123');
   return (
     <MoneyForm
       title="Payment"
@@ -55,7 +55,7 @@ export default function Payments() {
         narration: provider + ' · ' + bill.label,
       }}
       details={<Row title={bill.fields} value={number} />}
-      reset={() => setNumber('')}
+      reset={() => setNumber('00000000123')}
     >
       <label>
         Service
@@ -65,7 +65,7 @@ export default function Payments() {
             const next = BILLS[e.target.selectedIndex];
             setBill(next);
             setProvider(next.providers[0]);
-            setNumber('');
+            setNumber('00000000123');
           }}
         >
           {BILLS.map((b) => (
@@ -90,6 +90,7 @@ export default function Payments() {
           pattern=".{6,}"
           inputMode="numeric"
           minLength={6}
+          readOnly={__BOARD_DEMO__}
           value={number}
           onChange={(e) => setNumber(e.target.value.trim())}
         />

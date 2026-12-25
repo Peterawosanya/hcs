@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-do
 import { ArrowLeft, ArrowRight, Check, Fingerprint, Landmark, IdCard, LockKeyhole, Moon, ScanFace, Sun } from 'lucide-react';
 import './access.css';
 
-const preview = import.meta.env.DEV;
+const preview = (import.meta.env.DEV || __BOARD_DEMO__);
 const labels = {
   login: 'Welcome back', signup: 'Create your account', recover: 'Recover access',
   code: 'Check your phone', identity: 'Verify your identity', face: 'Face check',
@@ -34,7 +34,7 @@ function Journey({first}:{first:Step}) {
   const navigate=useNavigate();
   // Temporary management preview only; this is not authentication.
   function demoLogin(){
-    if(demoPin==='1') navigate('/app');
+    if(preview && demoPin==='1') navigate('/app');
     else setDemoError(true);
   }
   const [dark,setDark]=useState(()=>localStorage.getItem('heritage-theme')==='dark');
@@ -74,20 +74,20 @@ function Journey({first}:{first:Step}) {
         {first==='signup' && progress>=0 && <div className="stage">Step {progress+1} of 5<progress max={5} value={progress+1}/></div>}
         <h1 ref={title} tabIndex={-1}>{heading}<em>.</em></h1>
         {phone && <>
-          <p>{step==='login'?'Management demo: use the test number and PIN 1. Do not enter real credentials.':step==='signup'?'Start with your Nigerian mobile number.':'Use the mobile number linked to your account.'}</p>
-          <label>Phone number<span className="entryField"><b>+234</b><input type="tel" readOnly disabled={!preview && step!=='login'} value={preview || step==='login'?'••• ••• 0123':''} placeholder="Phone number"/></span></label>
+          <p>{!preview?'Account access is not connected yet.':step==='login'?'Board demo: use the test number and PIN 1. Do not enter real credentials.':step==='signup'?'Continue with the sample mobile number.':'Recover the sample account.'}</p>
+          <label>Phone number<span className="entryField"><b>+234</b><input type="tel" readOnly disabled={!preview && step!=='login'} value={preview || step==='login'?'000 000 0123':''} placeholder="Phone number"/></span></label>
           {step==='login' && <>
-            <label>Login PIN<span className="entryField"><LockKeyhole/><input type="password" inputMode="numeric" autoComplete="off" value={demoPin} onChange={e=>{setDemoPin(e.target.value);setDemoError(false)}} onKeyDown={e=>{if(e.key==='Enter') demoLogin()}} placeholder="Enter demo PIN" aria-invalid={demoError}/></span></label>
+            <label>Login PIN<span className="entryField"><LockKeyhole/><input disabled={!preview} maxLength={1} type="text" inputMode="numeric" autoComplete="off" value={demoPin} onChange={e=>{setDemoPin(e.target.value);setDemoError(false)}} onKeyDown={e=>{if(e.key==='Enter') demoLogin()}} placeholder="Enter demo PIN" aria-invalid={demoError}/></span></label>
             <Link className="forgot" to="/recover">Forgot PIN?</Link>
           </>}
           {step==='login' && demoError && <p role="alert">Incorrect demo PIN. Use 1.</p>}
-          {step==='login' ? <button type="button" className="forward" onClick={demoLogin}>Demo sign in <ArrowRight/></button>
-            : action(step==='login'?'Sign in':'Continue','code')}
+          {step==='login' ? <button type="button" className="forward" disabled={!preview} onClick={demoLogin}>Demo sign in <ArrowRight/></button>
+            : action('Continue','code')}
           {step==='login' && <button className="alternate" disabled={!preview} onClick={()=>go('passkey')}><Fingerprint/>Sign in with a passkey</button>}
           {step!=='recover' && <div className="swap">{step==='login'?'New to Heritage?':'Already registered?'} <Link to={step==='login'?'/signup':'/login'}>{step==='login'?'Create account':'Sign in'}</Link></div>}
         </>}
         {step==='code' && <>
-          <p>Test number +234 ••• ••• 0123. No SMS was sent.</p>
+          <p>Test number +234 000 000 0123. No SMS was sent.</p>
           <div className="digits">{Array.from({length:6},(_,i)=><b key={i}>{code[i]||'–'}</b>)}</div>
           {code!=='123456' && <button className="alternate" onClick={()=>setCode('123456')}>Fill test code</button>}
           {action('Confirm code',recovering?'pin':'identity',code!=='123456')}
@@ -98,12 +98,12 @@ function Journey({first}:{first:Step}) {
             {m==='BVN'?<Landmark/>:<IdCard/>}<span>{m}<small>{m==='BVN'?'Bank Verification Number':'National Identification Number'}</small></span>{m===method&&<Check/>}
           </button>)}
           <label>{method}<span className="entryField"><input readOnly disabled={!preview} placeholder="11 digits" value={preview?'•••••••0123':''}/></span></label>
-          <label className="consent"><input type="checkbox" checked={consent} disabled={!preview} onChange={e=>agree(e.target.checked)}/>I agree to share my {method} and face check with Bytid so Heritage can verify my identity.</label>
+          <label className="consent"><input type="checkbox" checked={consent} disabled={!preview} onChange={e=>agree(e.target.checked)}/>Simulate consent for a BytID {method} and face check. Nothing will be shared.</label>
           {action('Continue to face check','face',!consent)}
         </>}
         {step==='face' && <>
           <div className="faceGuide"><ScanFace size={98}/></div>
-          <p>Face the camera in even light. Keep your face uncovered and follow the on-screen prompts.</p>
+          <p>Simulate a face check with the sample identity.</p>
           <p>Bytid would check that you’re present and compare your face with your {method} record. The camera stays off here.</p>
           {action('Preview face check','pending')}
         </>}
@@ -126,8 +126,8 @@ function Journey({first}:{first:Step}) {
           <Fingerprint size={70}/><p>Your device would request a fingerprint, face scan or device PIN. This preview won’t open a system prompt.</p>
           {action('Preview passkey','complete')}
         </>}
-        {step==='complete' && <><p>No account, credentials or identity status have changed.</p><Link className="forward" to="/login">Return to sign in</Link></>}
-        <footer><LockKeyhole size={15}/>{step==='login'?'Management demo only. No real authentication or banking transactions.':preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
+        {step==='complete' && <><p>No account, credentials or identity status have changed.</p>{preview && <Link className="forward" to="/app">Open demo account</Link>}<Link className="alternate" to="/login">Return to sign in</Link></>}
+        <footer><LockKeyhole size={15}/>{preview && step==='login'?'Board demo only. No real authentication or banking transactions.':preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
       </main>
     </div>
   </div>;

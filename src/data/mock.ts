@@ -154,7 +154,7 @@ export const transactions: Transaction[] = Array.from({ length: 120 }, (_, i) =>
 }).sort((a, b) => +new Date(b.createdAt) - +new Date(a.createdAt));
 
 export const savingsPlans: SavingsPlan[] = Array.from({ length: 10 }, (_, i) => {
-  const cust = customers[(i * 2 + 1) % customers.length];
+  const cust = customers[__BOARD_DEMO__ && i === 0 ? 0 : (i * 2 + 1) % customers.length];
   const target = pick([100_000, 250_000, 500_000, 1_000_000]);
   return {
     id: `SAV-${String(i + 1).padStart(4, '0')}`,

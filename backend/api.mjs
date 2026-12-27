@@ -14,14 +14,15 @@ const otp=()=>String(randomInt(100000,1000000));
 const validPin=pin=>typeof pin==='string' && /^\d{6}$/.test(pin) && !/^(\d)\1{5}$|^123456$|^654321$/.test(pin);
 const wrong=()=>fail(401,'Verification failed. Check your details or request new codes.');
 
-export async function makeApp({db,secret,origin,deliver,board=false,sandbox}){
+export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false}){
+  if(pilot && (!board || sandbox || deliver || origin!=='http://localhost:4191'))throw Error('Local passkey pilot only');
   const site=new URL(origin);
   if(site.origin!==origin || (board ? !['localhost','127.0.0.1'].includes(site.hostname) : site.protocol!=='https:'))
     throw Error('Invalid application origin');
   if(!board && (!deliver || sandbox))throw Error('Production requires a delivery service and excludes sandbox checks');
   const app=Fastify({bodyLimit:32768,logger:false,requestTimeout:15000});
   const {hash,open,seal,pinHash,verify}=vault(secret);
-  const name=board?'hcs-test':'__Host-hcs';
+  const name=pilot?'hcs-pilot':board?'hcs-test':'__Host-hcs';
   const options={path:'/',httpOnly:true,sameSite:'strict',secure:!board};
   await app.register(cookie);
   await app.register(rateLimit,{max:board?300:90,timeWindow:60000});
@@ -77,6 +78,29 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox}){
     return token;
   };
   app.get('/api/health',async()=>{await db.query('SELECT 1 FROM hcs_users LIMIT 1');return {ok:true,board,sandbox:!!sandbox}});
+  if(pilot){
+    // No contact, PIN, recovery, staff, or provider routes exist in this process.
+    passkeys(app,{origin,rpID:site.hostname,db,current,store,hash,open,issue,setSession,limit,pilot});
+    app.get('/api/account',async req=>{
+      const user=await current(req);
+      return {profile:user.id.slice(0,8),authenticated:user.created};
+    });
+    app.post('/api/auth/logout',async(req,reply)=>{
+      await db.query('DELETE FROM hcs_sessions WHERE token=$1',[sessionKey(req)]);
+      reply.clearCookie(name,options);
+      return {ok:true};
+    });
+    app.post('/api/pilot/remove',async(req,reply)=>{
+      const user=await current(req);
+      await db.transaction(async tx=>{
+        await tx.query('DELETE FROM hcs_users WHERE id=$1',[user.id]);
+        await tx.query('DELETE FROM hcs_audit WHERE actor=$1',[user.id]);
+      });
+      reply.clearCookie(name,options);
+      return {ok:true};
+    });
+    return app;
+  }
   app.post('/api/auth/start',async req=>{
     const {kind,pin}=req.body;
     const phone=String(req.body.phone||'').trim().replace(/^0/,'+234');

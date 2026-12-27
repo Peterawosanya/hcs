@@ -12,6 +12,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "build:account": "vite build --config auth.config.ts",
+    "pilot": "npm run build:account -- --mode pilot --outDir pilot.local && node backend/pilot.mjs",
     "board:account": "npm run build:account -- --outDir auth.local && node --env-file-if-exists=.env.bytid.local backend/board.mjs"
   },
   "dependencies": {

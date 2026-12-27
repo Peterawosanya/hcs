@@ -22,10 +22,10 @@ export async function api<T>(route:string,body?:object):Promise<T>{
   }
   return result;
 }
-export async function passkey(enroll:boolean){
+export async function passkey(enroll:boolean | "create"){
   type Options<T>={token:string;options:T};
   const item=await api<Options<Parameters<typeof startRegistration>[0]['optionsJSON']|Parameters<typeof startAuthentication>[0]['optionsJSON']>>(
-    'passkeys/options',{kind:enroll?'enroll':'authenticate'});
+    'passkeys/options',{kind:enroll==='create'?'create':enroll?'enroll':'authenticate'});
   const response='rp' in item.options ? await startRegistration({optionsJSON:item.options}) :
     await startAuthentication({optionsJSON:item.options});
   return api('passkeys/verify',{token:item.token,response});

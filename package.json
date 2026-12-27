@@ -10,9 +10,12 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit -p tsconfig.app.json"
+    "typecheck": "tsc --noEmit -p tsconfig.app.json",
+    "build:account": "vite build --config auth.config.ts",
+    "board:account": "npm run build:account -- --outDir auth.local && node --env-file-if-exists=.env.bytid.local backend/board.mjs"
   },
   "dependencies": {
+    "@simplewebauthn/browser": "^14.2.0",
     "@supabase/supabase-js": "^2.57.4",
     "lucide-react": "^0.446.0",
     "react": "^18.3.1",

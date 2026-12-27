@@ -1,4 +1,4 @@
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {parseEnv} from 'node:util';
 import {bytid} from './identity.mjs';
 import {PGlite} from '@electric-sql/pglite';
@@ -35,11 +35,32 @@ if(import.meta.main){
     if(!response.ok||(await response.json()).success!==true)throw Error('BytID preflight failed (HTTP '+response.status+')');
     console.log('BytID authenticated. No identity check started.');
   }
+  const path=join(homedir(),live?'.heritage-identity-secret':'.heritage-passkey-secret');
+  try{await writeFile(path,randomBytes(32).toString('hex'),{flag:'wx',mode:0o600})}
+  catch(error){if(error.code!=='EEXIST')throw error}
+  const secret=await readFile(path,'utf8');
   const db=new PGlite(join(homedir(),live?'.heritage-identity-pilot':'.heritage-passkey-pilot'));
   await pilotDatabase(db);
   const port=live?4192:4191;
   const origin='http://localhost:'+port;
-  const app=await makeApp({db,origin,secret:randomBytes(32).toString('hex'),board:true,pilot:true,identity});
+  const mailSettings=async()=>{
+    try{return parseEnv(await readFile(join(homedir(),'.heritage-mail.env'),'utf8'))}
+    catch(error){if(error.code==='ENOENT')return {};throw error}
+  };
+  const mail=async(address,code)=>{
+    const {RESEND_API_KEY:key}=await mailSettings();
+    if(!key?.startsWith('re_'))throw Error('Missing sender');
+    const response=await fetch('https://api.resend.com/emails',{
+      method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+      headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
+      body:JSON.stringify({from:'Heritage Pilot <onboarding@resend.dev>',to:[address],
+        subject:'Verify your Heritage pilot email',
+        text:'Your Heritage verification code is '+code+'. It expires in five minutes. Never share this code.'})
+    });
+    if(!response.ok||!(await response.json()).id)throw Error('Email rejected');
+  };
+  mail.ready=async()=>!!(await mailSettings()).RESEND_API_KEY?.startsWith('re_');
+  const app=await makeApp({db,origin,secret,mail,board:true,pilot:true,identity});
   await app.register(serve,{root:fileURLToPath(new URL(live?'../identity.local':'../pilot.local',import.meta.url))});
   app.addHook('onClose',()=>db.close());
   await app.listen({host:'127.0.0.1',port});

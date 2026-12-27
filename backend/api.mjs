@@ -1,3 +1,4 @@
+import {pilotEmail} from './email-pilot.mjs';
 import {identityRoutes} from './identity.mjs';
 import Fastify from 'fastify';
 import cookie from '@fastify/cookie';
@@ -15,7 +16,7 @@ const otp=()=>String(randomInt(100000,1000000));
 const validPin=pin=>typeof pin==='string' && /^\d{6}$/.test(pin) && !/^(\d)\1{5}$|^123456$|^654321$/.test(pin);
 const wrong=()=>fail(401,'Verification failed. Check your details or request new codes.');
 
-export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity}){
+export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail}){
   if(identity && !pilot)throw Error('Live identity requires local pilot');
   if(pilot && (!board || sandbox || deliver || origin!==(identity?'http://localhost:4192':'http://localhost:4191')))throw Error('Local passkey pilot only');
   const site=new URL(origin);
@@ -81,11 +82,12 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
   };
   app.get('/api/health',async()=>{await db.query('SELECT 1 FROM hcs_users LIMIT 1');return {ok:true,board,sandbox:!!sandbox}});
   if(pilot){
+    const emailStatus=await pilotEmail(app,{db,hash,pinHash,verify,limit,current,issue,setSession,mail});
     const forget=identity?await identityRoutes(app,{db,current,identity,limit}):null;
     passkeys(app,{origin,rpID:site.hostname,db,current,store,hash,open,issue,setSession,limit,pilot});
     app.get('/api/account',async req=>{
       const user=await current(req);
-      return {identity:!!identity,profile:user.id.slice(0,8),authenticated:user.created};
+      return {...await emailStatus(user.id),identity:!!identity,profile:user.id.slice(0,8),authenticated:user.created};
     });
     app.post('/api/auth/logout',async(req,reply)=>{
       await db.query('DELETE FROM hcs_sessions WHERE token=$1',[sessionKey(req)]);

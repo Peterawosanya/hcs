@@ -13,12 +13,14 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "build:account": "vite build --config auth.config.ts",
     "pilot": "npm run build:account -- --mode pilot --outDir pilot.local && node backend/pilot.mjs",
-    "board:account": "npm run build:account -- --outDir auth.local && node --env-file-if-exists=.env.bytid.local backend/board.mjs"
+    "board:account": "npm run build:account -- --outDir auth.local && node --env-file-if-exists=.env.bytid.local backend/board.mjs",
+    "pilot:live": "npm run build:account -- --mode pilot --outDir identity.local && node backend/pilot.mjs --identity"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^14.2.0",
     "@supabase/supabase-js": "^2.57.4",
     "lucide-react": "^0.446.0",
+    "qrcode.react": "^4.2.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "react-router-dom": "^7.18.7",

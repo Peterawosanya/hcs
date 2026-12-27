@@ -1,9 +1,10 @@
+import Identity from './Identity';
 import {useEffect,useState} from 'react';
 import {Fingerprint,KeyRound,ShieldCheck} from 'lucide-react';
 import {HeritageLogo} from '@/components/HeritageLogo';
 import {api,passkey} from './api';
 
-type Profile={profile:string;authenticated:string};
+type Profile={identity:boolean;profile:string;authenticated:string};
 export default function Pilot(){
   const [user,setUser]=useState<Profile>();
   const [busy,setBusy]=useState(true);
@@ -58,9 +59,10 @@ export default function Pilot(){
         <section><h2>Verification status</h2>
           <div className="record">Device sign-in<strong>{user?'Verified':'Signed out'}</strong></div>
           <div className="record">Phone and email<span>Not verified</span></div>
-          <div className="record">BVN, NIN and face match<span>Not verified</span></div>
+          {!user?.identity&&<div className="record">BVN, NIN and face match<span>Not verified</span></div>}
           <p className="pt-3">No bank account is created. This pilot stores a random profile ID and passkey registration on this computer.</p>
         </section>
+        {user?.identity&&<Identity key={user.profile}/>}
         {user&&<button className="alternate" disabled={busy} onClick={()=>act('remove')}>Delete local profile</button>}
       </main>
     </div>

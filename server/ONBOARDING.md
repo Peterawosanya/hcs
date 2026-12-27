@@ -1,3 +1,13 @@
+# Local BytID onboarding sandbox
+
+Run npm run bytid:onboarding with Node 24 and the ignored .env.bytid.local file. Use http://127.0.0.1:4180/signup or /verify. Only this separate build connects to the local sandbox. The standalone 4179 test page must be restarted after adapter changes. Staging remains simulated.
+
+Choose a synthetic BVN or NIN and consent. Simulated outcomes use BytID sandbox calls. Hosted mode requests separate consent before handing off to the camera page. Keep the initial tab open while the server polls. The hosted URL is a private capability. Never paste it into a public QR generator. Closing or refreshing the page loses polling state. Stop waiting only stops local polling. Pending attempts expire after 30 minutes.
+
+Open /admin/verifications on the same server. The local staff code rotates on startup. In Windows PowerShell run Get-Content -Raw (Join-Path $env:TEMP hcs-verification-staff.local) | Set-Clipboard, then paste into the staff field. Lock the queue after reviewing. The in-memory list expires after an hour or restart. Only the sandbox queue has this access control. It cannot approve accounts or replace staff authentication.
+
+No real identifiers, account activation or financial operations. Phone verification and PIN setup are illustrative. The hosted camera requires separate manual testing with an authorized tester. Run node --test server/*.test.mjs for offline tests.
+
 # Heritage customer access
 
 The standalone screens live at /login, /signup, /recover and /verify. /access and /app/access remain compatible with earlier links. Production starts at /login. npm run dev uses masked examples, with no authentication, SMS, identity submission or camera access. The browser state has no authorization value. Existing /app and /admin routes still need server enforcement before deployment.
@@ -14,7 +24,7 @@ The Node module bytid.mjs is isolated from the browser bundle. Run node --test s
 
 ## Outstanding
 
-No HTTP handlers, persistence, secrets, provider requests, real credentials, camera integration or enrollment are included. Test end-to-end in the provider sandbox with synthetic identifiers only. Confirm the partner's BVN and NIN requirements, recovery factors, consent copy and face-check fallback before release.
+No production HTTP handlers, persistence, secrets, production provider requests, real credentials, native camera integration or enrollment are included. Test end-to-end in the provider sandbox with synthetic identifiers only. Confirm the partner's BVN and NIN requirements, recovery factors, consent copy and face-check fallback before release.
 
 ## Run the local BytID sandbox
 
@@ -26,7 +36,4 @@ before face match, without asking for an identity number or using a camera.
 Results are status-only and are not stored.
 
 The server listens on loopback and is separate from the Vite app and Vercel
-board demo. This is a developer test interface. The customer onboarding
-sessions, hosted camera journey and credit-history workflow still need their
-own integration. Test the local backend offline with
-`node --test server/bytid*.test.mjs`.
+board demo. This developer page is independent of the integrated registration server on port 4180. Credit history remains separate.

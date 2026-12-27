@@ -47,6 +47,7 @@ interface NavItem {
 const adminNav: NavItem[] = [
   { to: '/admin', label: 'Dashboard', icon: LayoutDashboard, end: true },
   { to: '/admin/customers', label: 'Customers', icon: Users },
+  ...(import.meta.env.MODE==='onboarding' && !__BOARD_DEMO__ ? [{to:'/admin/verifications',label:'Verifications',icon:ShieldCheck}] : []),
   { to: '/admin/accounts', label: 'Accounts', icon: Wallet },
   { to: '/admin/loans', label: 'Loans', icon: Landmark },
   { to: '/admin/transactions', label: 'Transactions', icon: ArrowLeftRight },
@@ -196,7 +197,7 @@ export function Shell({
             <div className="flex items-center gap-2 rounded-lg bg-white/[0.06] p-3">
               <ShieldCheck className="h-4 w-4 shrink-0 text-brand-400" />
               <p className="text-[11px] leading-snug text-white/60">
-                Staff access is role-based and fully audited.
+                {import.meta.env.MODE==='onboarding' && !__BOARD_DEMO__ ? 'Local sandbox. Verification queue requires a staff code.' : 'Staff access is role-based and fully audited.'}
               </p>
             </div>
           ) : (

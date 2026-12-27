@@ -2,9 +2,11 @@
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Check, Fingerprint, Landmark, IdCard, LockKeyhole, Moon, ScanFace, Sun } from 'lucide-react';
 import { HeritageLogo } from '@/components/HeritageLogo';
+import Verification from './Verification';
 import './access.css';
 
-const preview = (import.meta.env.DEV || __BOARD_DEMO__);
+const sandbox = import.meta.env.MODE==='onboarding' && !__BOARD_DEMO__;
+const preview = (import.meta.env.DEV || __BOARD_DEMO__ || sandbox);
 const labels = {
   login: 'Welcome back', signup: 'Create your account', recover: 'Recover access',
   code: 'Check your phone', identity: 'Verify your identity', face: 'Face check',
@@ -69,7 +71,7 @@ function Journey({first}:{first:Step}) {
       </aside>
       <main>
         {step!=='login' && (history.length>1 ?
-          <button className="back" onClick={()=>{agree(false);setCode('');setHistory(h=>h.slice(0,-1))}}><ArrowLeft/>Back</button>
+          <button className="back" onClick={()=>{agree(false);setCode('');setHistory(h=>sandbox && h[h.length-2]==='face'?h.slice(0,-2):h.slice(0,-1))}}><ArrowLeft/>Back</button>
           : <Link className="back" to="/login"><ArrowLeft/>Sign in</Link>)}
         {first==='signup' && progress>=0 && <div className="stage">Step {progress+1} of 5<progress max={5} value={progress+1}/></div>}
         <h1 ref={title} tabIndex={-1}>{heading}<em>.</em></h1>
@@ -97,11 +99,12 @@ function Journey({first}:{first:Step}) {
           {(['BVN','NIN'] as const).map(m=><button key={m} className="choice" aria-pressed={method===m} onClick={()=>{setMethod(m);agree(false)}}>
             {m==='BVN'?<Landmark/>:<IdCard/>}<span>{m}<small>{m==='BVN'?'Bank Verification Number':'National Identification Number'}</small></span>{m===method&&<Check/>}
           </button>)}
-          <label>{method}<span className="entryField"><input readOnly disabled={!preview} placeholder="11 digits" value={preview?'•••••••0123':''}/></span></label>
-          <label className="consent"><input type="checkbox" checked={consent} disabled={!preview} onChange={e=>agree(e.target.checked)}/>Simulate consent for a BytID {method} and face check. Nothing will be shared.</label>
+          <label>{method}<span className="entryField"><input readOnly disabled={!preview} placeholder="11 digits" value={sandbox?'Synthetic record only':preview?'•••••••0123':''}/></span></label>
+          <label className="consent"><input type="checkbox" checked={consent} disabled={!preview} onChange={e=>agree(e.target.checked)}/>{sandbox?'I agree to send a synthetic '+method+' to BytID for sandbox verification.':'Simulate consent for a BytID '+method+' and face check. Nothing will be shared.'}</label>
           {action('Continue to face check','face',!consent)}
         </>}
-        {step==='face' && <>
+        {step==='face' && sandbox && consent && <Verification method={method} done={()=>go(first==='signup'?'pin':'complete')}/>}
+        {step==='face' && !sandbox && <>
           <div className="faceGuide"><ScanFace size={98}/></div>
           <p>Simulate a face check with the sample identity.</p>
           <p>Bytid would check that you’re present and compare your face with your {method} record. The camera stays off here.</p>
@@ -127,9 +130,8 @@ function Journey({first}:{first:Step}) {
           {action('Preview passkey','complete')}
         </>}
         {step==='complete' && <><p>No account, credentials or identity status have changed.</p>{preview && <Link className="forward" to="/app">Open demo account</Link>}<Link className="alternate" to="/login">Return to sign in</Link></>}
-        <footer><LockKeyhole size={15}/>{preview && step==='login'?'Board demo only. No real authentication or banking transactions.':preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
+        <footer><LockKeyhole size={15}/>{sandbox?'BytID sandbox · No real accounts or banking transactions.':preview && step==='login'?'Board demo only. No real authentication or banking transactions.':preview?'Test data only. No personal information is sent.':'Account access is not connected yet. Inputs are disabled.'}</footer>
       </main>
     </div>
   </div>;
 }
-

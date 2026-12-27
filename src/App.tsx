@@ -8,6 +8,7 @@ import Landing from '@/pages/Landing';
 import AdminDashboard from '@/pages/admin/Dashboard';
 import { TableSpinner } from '@/components/ui';
 
+const Verifications = import.meta.env.MODE==='onboarding' && !__BOARD_DEMO__ ? lazy(() => import('@/pages/admin/Verifications')) : null;
 const Customers = lazy(() => import('@/pages/admin/Customers'));
 const Accounts = lazy(() => import('@/pages/admin/Accounts'));
 const AdminLoans = lazy(() => import('@/pages/admin/Loans'));
@@ -41,6 +42,7 @@ const router = createBrowserRouter([
     children: [
       { index: true, element: <AdminDashboard /> },
       { path: 'customers', element: <Lazy><Customers /></Lazy> },
+      ...(Verifications ? [{ path:'verifications', element:<Lazy><Verifications/></Lazy> }] : []),
       { path: 'accounts', element: <Lazy><Accounts /></Lazy> },
       { path: 'loans', element: <Lazy><AdminLoans /></Lazy> },
       { path: 'transactions', element: <Lazy><AdminTransactions /></Lazy> },

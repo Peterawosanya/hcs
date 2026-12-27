@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "bytid:onboarding": "vite build --mode onboarding --outDir onboarding.local && node --env-file=.env.bytid.local server/onboarding.mjs",
     "bytid:sandbox": "node --env-file=.env.bytid.local server/bytid-sandbox.mjs",
     "build": "vite build",
     "lint": "eslint .",

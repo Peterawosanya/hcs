@@ -46,7 +46,7 @@ export function createSandbox({ key, request = fetch }) {
       if (!sessionId.test(session.id) || session.reference !== reference || session.status !== 'pending')
         throw Error('Invalid liveness session');
       const url = new URL(session.url);
-      if (url.origin !== 'https://verify.elasto.ng' || url.username || url.password ||
+      if (!['https://bytid.com','https://verify.elasto.ng'].includes(url.origin) || url.search || url.username || url.password ||
           url.pathname !== '/liveness/'+session.id || !url.hash) throw Error('Unexpected verification URL');
       return {id:session.id,url:url.href};
     },

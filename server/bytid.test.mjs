@@ -12,7 +12,7 @@ function mock(...responses) {
     calls.push({url,body:options.body && JSON.parse(options.body)});
     assert.equal(options.redirect,'error');
     assert.ok(responses.length);
-    return Response.json({success:true,data:responses.shift()});
+    return Response.json({success:true,data:{environment:'test', ...responses.shift()}});
   }});
   return {calls,client};
 }

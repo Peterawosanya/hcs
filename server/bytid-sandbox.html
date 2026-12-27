@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HCS BytID Sandbox</title>
+  <script defer src="/sandbox.js"></script>
+</head>
+<body>
+  <main>
+    <h1>HCS BytID Sandbox</h1>
+    <p>Run synthetic Nigerian identity checks. The face check uses BytID’s sandbox simulation.</p>
+    <form>
+      <p><label>Identity type <select name="method"><option value="bvn">BVN</option><option value="nin">NIN</option></select></label></p>
+      <p><label>Check <select name="flow"><option value="lookup">Identity lookup</option><option value="face">Simulated face match</option></select></label></p>
+      <p><label>Scenario <select name="scenario">
+        <option value="found">Record found</option>
+        <option value="missing">Record not found</option>
+        <option value="unavailable">Registry unavailable</option>
+        <option value="mismatch" disabled>Face mismatch</option>
+      </select></label></p>
+      <p><label><input name="consent" type="checkbox" required> I confirm this check uses synthetic data.</label></p>
+      <button type="submit">Run sandbox check</button>
+    </form>
+    <p role="status"></p>
+  </main>
+</body>
+</html>

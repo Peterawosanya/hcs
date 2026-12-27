@@ -14,7 +14,7 @@ export function createSandbox({ key, request = fetch }) {
     });
     if (!response.ok) throw Error(response.status === 409 ? 'Reconcile reference' : 'Provider unavailable');
     const result = await response.json();
-    if (!result.success || !result.data || result.data.environment === 'live') throw Error('Invalid sandbox response');
+    if (!result.success || !result.data || result.data.environment !== 'test') throw Error('Invalid sandbox response');
     return result.data;
   }
   function validate({reference,method,consent}) {
@@ -22,6 +22,23 @@ export function createSandbox({ key, request = fetch }) {
       throw Error('Invalid verification request');
   }
   return {
+    async lookup(attempt) {
+      validate(attempt);
+      const {method, number, reference} = attempt;
+      if (!/^\d{11}$/.test(number ?? '')) throw Error('Invalid identifier');
+      const result = await call('/identity/'+method, {id_number:number, reference});
+      if (result.reference !== reference || result.service !== method ||
+          !['verified', 'not_found', 'failed'].includes(result.status))
+        throw Error('Invalid lookup response');
+      return result.status;
+    },
+    async simulate(id, outcome) {
+      if (!sessionId.test(id) || !['passed', 'failed', 'expired'].includes(outcome))
+        throw Error('Invalid simulation request');
+      const session = await call('/liveness/sessions/'+id+'/simulate', {outcome});
+      if (session.id !== id || session.status !== outcome)
+        throw Error('Invalid simulation response');
+    },
     async begin(attempt) {
       validate(attempt);
       const reference = attempt.reference + '-face';
@@ -48,7 +65,7 @@ export function createSandbox({ key, request = fetch }) {
       });
       if (verification.reference !== reference+'-match' || verification.service !== method+'_face_match')
         throw Error('Verification mismatch');
-      if (verification.status === 'not_found') return 'not_found';
+      if (['not_found', 'failed'].includes(verification.status)) return verification.status;
       if (verification.status !== 'verified') return 'review';
       if (verification.face_match?.status === 'not_matched') return 'mismatch';
       return verification.face_match?.status === 'matched' ? 'matched' : 'review';

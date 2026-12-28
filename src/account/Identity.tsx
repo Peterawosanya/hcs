@@ -12,41 +12,40 @@ const messages:Record<string,string>={
   review:'Unconfirmed. Check the BytID dashboard.'
 };
 export default function Identity(){
+  return <><IdentityCheck method="bvn"/><IdentityCheck method="nin"/></>;
+}
+function IdentityCheck({method}:{method:'bvn'|'nin'}){
   const [check,setCheck]=useState<Check>();
-  const [method,setMethod]=useState('bvn');
+
   const [consent,setConsent]=useState(false);
   const [replace,setReplace]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   useEffect(()=>{
     let active=true;
-    api<Check>('identity/status',{}).then(c=>{if(active)setCheck(c)})
+    api<Check>('identity/status',{method}).then(c=>{if(active)setCheck(c)})
       .catch(()=>{if(active)setError('Refresh to load your status.')});
     return ()=>{active=false};
-  },[]);
+  },[method]);
   async function submit(start:boolean){
     setBusy(true);setError('');
     try{
-      setCheck(await api<Check>(start?'identity/start':'identity/status',start?{method:check?.method??method,consent:check?.reference?replace:consent,retry:!!check?.retry,replace:check?.reference,acceptNewCharges:replace}:{refresh:true}));
+      setCheck(await api<Check>(start?'identity/start':'identity/status',start?{method:check?.method??method,consent:check?.reference?replace:consent,retry:!!check?.retry,replace:check?.reference,acceptNewCharges:replace}:{refresh:true,method}));
     }catch(e){
       setError(e instanceof Error?e.message:'Try again.');
       setConsent(false);
-      if(start)setCheck(await api<Check>('identity/status',{}).catch(()=>undefined));
+      if(start)setCheck(await api<Check>('identity/status',{method}).catch(()=>undefined));
     }
     finally{setReplace(false);setBusy(false)}
   }
   return <section>
-    <h2>Live identity check · BytID</h2>
+    <h2>{method.toUpperCase()} · Live BytID check</h2>
     <p>Heritage saves consent time, ID type, request identifiers and result locally. BytID handles your ID and face data. Deleting this profile does not erase provider records.</p>
     {error&&<div role="alert" className="notice">{error}</div>}
     {check?.state==='ready'?<>
-      <label className="record">Choose one ID
-        <select disabled={busy} value={method} onChange={e=>{setMethod(e.target.value);setConsent(false)}}>
-          <option value="bvn">BVN</option><option value="nin">NIN</option>
-        </select>
-      </label>
+
       <label className="block my-4 text-sm"><input type="checkbox" disabled={busy} checked={consent} onChange={e=>setConsent(e.target.checked)}/> I consent to BytID checking my own {method.toUpperCase()}, liveness and face for this pilot. I authorize charges to Heritage, including possible unsuccessful lookup fees.</label>
-      <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Start paid verification</button>
+      <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Start paid {method.toUpperCase()} verification</button>
     </>:<>
       {check&&<p role="status" className="notice">{check.method?.toUpperCase()} · {messages[check.state]}</p>}
       {check?.first&&<details><summary>Original reference for support</summary><code className="break-all">{check.first}</code></details>}
@@ -63,7 +62,7 @@ export default function Identity(){
           e.preventDefault();
           const id=String(new FormData(e.currentTarget).get('id')).trim();
           setBusy(true);setError('');
-          try{setCheck(await api<Check>('identity/recover',{id}))}
+          try{setCheck(await api<Check>('identity/recover',{id,method}))}
           catch(e){setError(e instanceof Error?e.message:'Unable to check request.')}
           finally{setBusy(false)}
         }}>

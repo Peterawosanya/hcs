@@ -41,7 +41,7 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
     assert.equal(options.redirect,'error');
     if(options.method==='POST'){
       const input=JSON.parse(options.body);
-      assert.deepEqual(input.id_types,['nin']);
+      assert.deepEqual(input.id_types,[calls>6?'bvn':'nin']);
       if(calls===4){
         refused=input.reference;
         return Response.json({error:{code:'insufficient_scope',message:'sensitive'}},{status:403});
@@ -63,7 +63,7 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
     await db.query("INSERT INTO hcs_sessions(token,id,owner,device,expires) VALUES($1,$2,$3,'Browser',now()+interval '1 hour')",
       [vault(secret).hash('session',token),randomUUID(),user]);
   }
-  const post=(route,payload,token='a')=>app.inject({method:'POST',url:'/api/identity/'+route,payload,
+  const post=(route,payload,token='a')=>app.inject({method:'POST',url:'/api/identity/'+route,payload:{method:'nin',...payload},
     headers:{origin,host:'localhost:4192',cookie:'hcs-live-pilot='+token}});
   const body={method:'nin',consent:true};
   assert.equal((await post('start',body,'bad')).statusCode,401);
@@ -109,4 +109,9 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
   assert.deepEqual((await post('recover',{id},'b')).json(),{method:'nin',state:'pending'});
   data.status='completed';
   assert.equal((await post('status',{refresh:true},'b')).json().state,'verified');
+  assert.equal((await post('status',{method:'bvn'},'b')).json().state,'ready');
+  await db.query('DELETE FROM hcs_limits');
+  refused=undefined;
+  assert.equal((await post('start',{method:'bvn',consent:true},'b')).json().state,'pending');
+  assert.equal((await post('status',{},'b')).json().state,'verified');
 });

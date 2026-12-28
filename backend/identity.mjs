@@ -65,8 +65,18 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     ADD COLUMN IF NOT EXISTS previous_consent timestamptz,
     ADD COLUMN IF NOT EXISTS first_reference uuid, ADD COLUMN IF NOT EXISTS first_consent timestamptz`);
   await db.exec("UPDATE pilot_identity SET state='review' WHERE state='starting' AND provider_id IS NULL");
+  await db.exec(`DO $migration$ BEGIN
+    IF EXISTS (SELECT FROM pg_constraint WHERE conrelid='pilot_identity'::regclass
+      AND contype='p' AND cardinality(conkey)=1) THEN
+      ALTER TABLE pilot_identity DROP CONSTRAINT pilot_identity_pkey,
+        ADD PRIMARY KEY (owner,method);
+    END IF;
+  END $migration$`);
   const links=new Map();
-  const read=owner=>one(db,'SELECT * FROM pilot_identity WHERE owner=$1',[owner]);
+  const read=(owner,method)=>{
+    if(!['bvn','nin'].includes(method))fail();
+    return one(db,'SELECT * FROM pilot_identity WHERE owner=$1 AND method=$2',[owner,method]);
+  };
   function view(row){
     if(!row)return {state:'ready'};
     const {state,method,reference}=row;
@@ -112,7 +122,7 @@ export async function identityRoutes(app,{db,current,identity,limit}){
   });
   app.post('/api/identity/recover',async req=>{
     const user=await current(req);
-    const row=await read(user.id);
+    const row=await read(user.id,req.body.method);
     const id=req.body.id;
     if(row?.state!=='review'||row.provider_id||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
       fail(400,'Enter the hosted KYC request ID from BytID.');
@@ -132,7 +142,7 @@ export async function identityRoutes(app,{db,current,identity,limit}){
   });
   app.post('/api/identity/status',async req=>{
     const user=await current(req);
-    const row=await read(user.id);
+    const row=await read(user.id,req.body.method);
     if(row?.state!=='pending'||req.body.refresh!==true)return view(row);
     await limit('live-status:'+user.id,60);
     try{
@@ -146,5 +156,7 @@ export async function identityRoutes(app,{db,current,identity,limit}){
       return view({...row,state});
     }catch{fail(502,'Could not refresh BytID. Try again shortly.')}
   });
-  return async owner=>links.delete((await read(owner))?.reference);
+  return async owner=>{
+    for(const method of ['bvn','nin'])links.delete((await read(owner,method))?.reference);
+  };
 }

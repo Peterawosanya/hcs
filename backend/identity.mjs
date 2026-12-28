@@ -50,13 +50,15 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     owner uuid PRIMARY KEY REFERENCES hcs_users ON DELETE CASCADE,
     method text NOT NULL, consented timestamptz NOT NULL DEFAULT now(),
     reference uuid UNIQUE NOT NULL, provider_id uuid, state text NOT NULL)`);
+  await db.exec(`ALTER TABLE pilot_identity ADD COLUMN IF NOT EXISTS previous_reference uuid,
+    ADD COLUMN IF NOT EXISTS previous_consent timestamptz`);
   await db.exec("UPDATE pilot_identity SET state='review' WHERE state='starting' AND provider_id IS NULL");
   const links=new Map();
   const read=owner=>one(db,'SELECT * FROM pilot_identity WHERE owner=$1',[owner]);
   function view(row){
     if(!row)return {state:'ready'};
     const {state,method,reference}=row;
-    return {state,method,...(state==='rejected'?{retry:true}:state==='review'&&!row.provider_id?{reference}:{}),url:state==='pending'?links.get(reference):undefined};
+    return {state,method,previous:row.previous_reference||undefined,...(state==='rejected'?{retry:true}:state==='review'&&!row.provider_id?{reference}:{}),url:state==='pending'?links.get(reference):undefined};
   }
   app.post('/api/identity/start',async req=>{
     const user=await current(req);
@@ -64,7 +66,15 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     if(consent!==true||!['bvn','nin'].includes(method))fail();
     if(Date.now()-new Date(user.created).getTime()>300000)fail(403,'Sign out and back in to start a check.');
     await limit(req.body.retry===true?'live-retry':'live-start',3);
-    const row=req.body.retry===true?
+    const replacing=req.body.replace!==undefined;
+    if(replacing&&(req.body.retry||req.body.acceptNewCharges!==true||
+      typeof req.body.replace!=='string'||!/^[a-f0-9-]{36}$/.test(req.body.replace)))fail();
+    const row=replacing?
+      await one(db,`UPDATE pilot_identity SET previous_reference=reference,previous_consent=consented,
+        reference=$1,consented=now(),state='starting'
+        WHERE owner=$2 AND method=$3 AND reference::text=$4 AND previous_reference IS NULL
+        AND state='review' AND provider_id IS NULL RETURNING *`,[randomUUID(),user.id,method,req.body.replace]):
+      req.body.retry===true?
       await one(db,`UPDATE pilot_identity SET state='starting',consented=now()
         WHERE owner=$1 AND method=$2 AND state='rejected' AND provider_id IS NULL RETURNING *`,[user.id,method]):
       await one(db,`INSERT INTO pilot_identity(owner,method,reference,state)

@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {api} from './api';
 
-type Check={state:string;reference?:string;retry?:boolean;method?:string;url?:string};
+type Check={state:string;previous?:string;reference?:string;retry?:boolean;method?:string;url?:string};
 const messages:Record<string,string>={
   starting:'Creating your link…', pending:'Awaiting completion on BytID',
   verified:'ID, liveness and face match verified', expired:'Link expired',
@@ -15,6 +15,7 @@ export default function Identity(){
   const [check,setCheck]=useState<Check>();
   const [method,setMethod]=useState('bvn');
   const [consent,setConsent]=useState(false);
+  const [replace,setReplace]=useState(false);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState('');
   useEffect(()=>{
@@ -26,17 +27,17 @@ export default function Identity(){
   async function submit(start:boolean){
     setBusy(true);setError('');
     try{
-      setCheck(await api<Check>(start?'identity/start':'identity/status',start?{method:check?.retry?check.method:method,consent,retry:!!check?.retry}:{refresh:true}));
+      setCheck(await api<Check>(start?'identity/start':'identity/status',start?{method:check?.method??method,consent:check?.reference?replace:consent,retry:!!check?.retry,replace:check?.reference,acceptNewCharges:replace}:{refresh:true}));
     }catch(e){
       setError(e instanceof Error?e.message:'Try again.');
       setConsent(false);
       if(start)setCheck(await api<Check>('identity/status',{}).catch(()=>undefined));
     }
-    finally{setBusy(false)}
+    finally{setReplace(false);setBusy(false)}
   }
   return <section>
     <h2>Live identity check · BytID</h2>
-    <p>One check per local profile. Heritage saves consent time, ID type, request identifiers and result locally. BytID handles your ID and face data. Deleting this profile does not erase provider records.</p>
+    <p>Heritage saves consent time, ID type, request identifiers and result locally. BytID handles your ID and face data. Deleting this profile does not erase provider records.</p>
     {error&&<div role="alert" className="notice">{error}</div>}
     {check?.state==='ready'?<>
       <label className="record">Choose one ID
@@ -48,7 +49,13 @@ export default function Identity(){
       <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Start paid verification</button>
     </>:<>
       {check&&<p role="status" className="notice">{check.method?.toUpperCase()} · {messages[check.state]}</p>}
+      {check?.previous&&<details><summary>Previous reference for support</summary><code className="break-all">{check.previous}</code></details>}
       {check?.reference&&<>
+        {!check.previous&&<>
+          <p>You can replace this unconfirmed request once. The original link may still work. Use only the new one.</p>
+          <label className="block my-4 text-sm"><input type="checkbox" checked={replace} disabled={busy} onChange={e=>setReplace(e.target.checked)}/> I consent to a new {check.method?.toUpperCase()}, liveness and face check and authorize separate BytID charges.</label>
+          <button className="forward" disabled={busy||!replace} onClick={()=>submit(true)}>Start new {check.method?.toUpperCase()} request</button>
+        </>}
         <p>Give this reference only to BytID support. Ask for the existing hosted KYC request ID and access to the original link.</p>
         <code className="block break-all my-3 select-all">{check.reference}</code>
         <form onSubmit={async e=>{

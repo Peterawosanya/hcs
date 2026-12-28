@@ -76,6 +76,22 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
   assert.equal((await post('start',{...body,retry:true},'b')).statusCode,409);
   assert.equal((await post('status',{},'b')).json().reference,refused);
   assert.equal(calls,5);
+  const original=refused;
+  const replacement={...body,replace:original,acceptNewCharges:true};
+  await db.query('DELETE FROM hcs_limits');
+  assert.equal((await post('start',{...replacement,acceptNewCharges:false},'b')).statusCode,400);
+  assert.equal(calls,5);
+  refused=undefined;
+  const fresh=(await post('start',replacement,'b')).json();
+  assert.equal(fresh.previous,original);
+  assert.equal(fresh.url,url);
+  assert.notEqual(data.reference,original);
+  assert.equal((await post('start',replacement,'b')).statusCode,409);
+  assert.equal(calls,6);
+  // Simulate the original unresolved record for the independent recovery checks.
+  await db.query("UPDATE pilot_identity SET reference=$1,previous_reference=NULL,provider_id=NULL,state='review' WHERE previous_reference=$1",[original]);
+  refused=original;
+  data={...data,...passed};
   data.id_types=['nin'];
   assert.equal((await post('recover',{id},'b')).statusCode,409);
   data.reference=refused;

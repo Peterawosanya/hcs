@@ -1,6 +1,19 @@
 import {randomUUID} from 'node:crypto';
 import {fail,one} from './api.mjs';
 
+const reasons=new Map([
+  ['invalid_api_key','BytID rejected the API key.'],
+  ['insufficient_balance','BytID reports insufficient funds.'],
+  ['live_not_enabled','BytID has not enabled live access for this business.'],
+  ['ip_not_allowed','The current IP address is not allowed by the BytID key.'],
+  ['insufficient_scope','The BytID key lacks permission to create verification links.'],
+  ['business_suspended','BytID reports this business is suspended.'],
+  ['duplicate_reference','BytID already has this reference. Check Verification Links or contact BytID.'],
+  ['rate_limited','BytID rate limit reached. Wait before retrying.'],
+  ['validation_error','BytID rejected the request fields.']
+]);
+class ProviderError extends Error {}
+
 export function bytid(key,send=fetch){
   if(!/^uvk_live_[A-Za-z0-9_-]+$/.test(key||''))throw Error('Missing or invalid BytID live key');
   return async (id,body)=>{
@@ -9,9 +22,12 @@ export function bytid(key,send=fetch){
       headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},
       body:body?JSON.stringify(body):undefined
     });
-    if(!response.ok)throw Error('Provider unavailable');
-    const result=await response.json();
-    if(result.success!==true||result.data?.environment!=='live')throw Error('Unexpected response');
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||result?.success!==true){
+      const reason=reasons.get(result?.error?.code);
+      throw new ProviderError(reason||'BytID returned HTTP '+response.status+' without a confirmed result.');
+    }
+    if(result.data?.environment!=='live')throw new ProviderError('BytID did not confirm the live environment.');
     return result.data;
   };
 }
@@ -32,36 +48,44 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     owner uuid PRIMARY KEY REFERENCES hcs_users ON DELETE CASCADE,
     method text NOT NULL, consented timestamptz NOT NULL DEFAULT now(),
     reference uuid UNIQUE NOT NULL, provider_id uuid, state text NOT NULL)`);
+  await db.exec("UPDATE pilot_identity SET state='review' WHERE state='starting' AND provider_id IS NULL");
   const links=new Map();
   const read=owner=>one(db,'SELECT * FROM pilot_identity WHERE owner=$1',[owner]);
   function view(row){
     if(!row)return {state:'ready'};
     const {state,method,reference}=row;
-    return {state,method,url:state==='pending'?links.get(reference):undefined};
+    return {state,method,...(state==='review'&&!row.provider_id?{retry:true}:{}),url:state==='pending'?links.get(reference):undefined};
   }
   app.post('/api/identity/start',async req=>{
     const user=await current(req);
     const {method,consent}=req.body;
     if(consent!==true||!['bvn','nin'].includes(method))fail();
     if(Date.now()-new Date(user.created).getTime()>300000)fail(403,'Sign out and back in to start a check.');
-    await limit('live-start',3);
-    const reference=randomUUID();
-    const row=await one(db,`INSERT INTO pilot_identity(owner,method,reference,state)
-      VALUES($1,$2,$3,'starting') ON CONFLICT DO NOTHING RETURNING *`,[user.id,method,reference]);
+    await limit(req.body.retry===true?'live-retry':'live-start',3);
+    const row=req.body.retry===true?
+      await one(db,`UPDATE pilot_identity SET state='starting',consented=now()
+        WHERE owner=$1 AND method=$2 AND state='review' AND provider_id IS NULL RETURNING *`,[user.id,method]):
+      await one(db,`INSERT INTO pilot_identity(owner,method,reference,state)
+      VALUES($1,$2,$3,'starting') ON CONFLICT DO NOTHING RETURNING *`,[user.id,method,randomUUID()]);
     if(!row)fail(409,'A check already exists. Refresh its status.');
+    const {reference}=row;
     try{
       const data=await identity(null,{reference,id_types:[method]});
-      const url=new URL(data.url);
-      if(data.reference!==reference||data.status!=='pending'||!/^([a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(data.id)||
+      const url=URL.parse(data.url);
+      if(!url||data.reference!==reference||data.status!=='pending'||!/^([a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(data.id)||
         !['https://verify.elasto.ng','https://verify.bytid.com'].includes(url.origin)||url.username||url.password||
-        url.pathname!=='/kyc/'+data.id||!url.hash)throw Error('Unexpected link');
+        url.pathname!=='/kyc/'+data.id||!url.hash)throw new ProviderError('BytID returned an unexpected link or request ID. Check Verification Links before retrying.');
       const saved=await one(db,"UPDATE pilot_identity SET provider_id=$1,state='pending' WHERE reference=$2 RETURNING *",[data.id,reference]);
       if(!saved)throw Error('Profile removed');
       links.set(reference,url.href);
       return view(saved);
-    }catch{
+    }catch(error){
       await db.query("UPDATE pilot_identity SET state='review' WHERE reference=$1",[reference]);
-      fail(502,'Could not confirm creation. Check the BytID dashboard before retrying.');
+      const message=error instanceof ProviderError?error.message:
+        error.name==='TimeoutError'?'BytID timed out. Check Verification Links before retrying.':
+        error instanceof TypeError?'Connection to BytID failed. Check your internet and Verification Links.':
+        'Local storage failed. Check Verification Links before retrying.';
+      fail(502,message);
     }
   });
   app.post('/api/identity/status',async req=>{

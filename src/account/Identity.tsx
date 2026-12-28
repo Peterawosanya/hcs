@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {api} from './api';
 
-type Check={state:string;method?:string;url?:string};
+type Check={state:string;retry?:boolean;method?:string;url?:string};
 const messages:Record<string,string>={
   starting:'Creating your link…', pending:'Awaiting completion on BytID',
   verified:'ID, liveness and face match verified', expired:'Link expired',
@@ -25,8 +25,12 @@ export default function Identity(){
   async function submit(start:boolean){
     setBusy(true);setError('');
     try{
-      setCheck(await api<Check>(start?'identity/start':'identity/status',start?{method,consent}:{refresh:true}));
-    }catch(e){setError(e instanceof Error?e.message:'Try again.');setCheck(undefined)}
+      setCheck(await api<Check>(start?'identity/start':'identity/status',start?{method:check?.retry?check.method:method,consent,retry:!!check?.retry}:{refresh:true}));
+    }catch(e){
+      setError(e instanceof Error?e.message:'Try again.');
+      setConsent(false);
+      if(start)setCheck(await api<Check>('identity/status',{}).catch(()=>undefined));
+    }
     finally{setBusy(false)}
   }
   return <section>
@@ -43,6 +47,11 @@ export default function Identity(){
       <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Start paid verification</button>
     </>:<>
       {check&&<p role="status" className="notice">{check.method?.toUpperCase()} · {messages[check.state]}</p>}
+      {check?.retry&&<>
+        <p>Check live Verification Links first. If a link exists, do not retry.</p>
+        <label className="block my-4 text-sm"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> No new link appeared. I consent to retrying the paid {check.method?.toUpperCase()} and face check with the same reference.</label>
+        <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Retry same request</button>
+      </>}
       {check?.url&&<>
         <p>Scan privately with your phone camera. Do not share this code or show it to the board.</p>
         <QRCodeSVG className="mx-auto my-3" value={check.url} size={210} marginSize={4}/>

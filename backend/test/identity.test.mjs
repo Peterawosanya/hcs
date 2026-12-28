@@ -25,13 +25,18 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
   const secret=randomBytes(32).toString('hex');
   const id=randomUUID();
   const url='https://verify.elasto.ng/kyc/'+id+'#fake';
-  let data,calls=0;
+  let data,calls=0,refused;
   const identity=bytid('uvk_live_fake',async (path,options)=>{
     calls++;
     assert.equal(options.redirect,'error');
     if(options.method==='POST'){
       const input=JSON.parse(options.body);
       assert.deepEqual(input.id_types,['nin']);
+      if(calls===4){
+        refused=input.reference;
+        return Response.json({error:{code:'insufficient_scope',message:'sensitive'}},{status:403});
+      }
+      if(refused)assert.equal(input.reference,refused);
       data={reference:input.reference,id,environment:'live',status:'pending',url};
     }else assert.ok(path.endsWith('/'+id));
     return Response.json({success:true,data});
@@ -61,4 +66,9 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
   data.reference=reference;
   assert.deepEqual((await post('status',{refresh:true})).json(),{method:'nin',state:'verified'});
   assert.equal(calls,3);
+  const denied=await post('start',body,'b');
+  assert.match(denied.json().error,/lacks permission/);
+  assert.equal((await post('status',{},'b')).json().retry,true);
+  assert.equal((await post('start',{...body,retry:true},'b')).json().url,url);
+  assert.equal(calls,5);
 });

@@ -36,7 +36,10 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
         refused=input.reference;
         return Response.json({error:{code:'insufficient_scope',message:'sensitive'}},{status:403});
       }
-      if(refused)assert.equal(input.reference,refused);
+      if(refused){
+        assert.equal(input.reference,refused);
+        return Response.json({error:{code:'duplicate_reference'}},{status:409});
+      }
       data={reference:input.reference,id,environment:'live',status:'pending',url};
     }else assert.ok(path.endsWith('/'+id));
     return Response.json({success:true,data});
@@ -69,6 +72,15 @@ test('hosted NIN check with consent, duplicate protection, isolation and server 
   const denied=await post('start',body,'b');
   assert.match(denied.json().error,/lacks permission/);
   assert.equal((await post('status',{},'b')).json().retry,true);
-  assert.equal((await post('start',{...body,retry:true},'b')).json().url,url);
+  assert.equal((await post('start',{...body,retry:true},'b')).statusCode,502);
+  assert.equal((await post('start',{...body,retry:true},'b')).statusCode,409);
+  assert.equal((await post('status',{},'b')).json().reference,refused);
   assert.equal(calls,5);
+  data.id_types=['nin'];
+  assert.equal((await post('recover',{id},'b')).statusCode,409);
+  data.reference=refused;
+  data.status='pending';
+  assert.deepEqual((await post('recover',{id},'b')).json(),{method:'nin',state:'pending'});
+  data.status='completed';
+  assert.equal((await post('status',{refresh:true},'b')).json().state,'verified');
 });

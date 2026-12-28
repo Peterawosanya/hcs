@@ -2,12 +2,13 @@ import {useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {api} from './api';
 
-type Check={state:string;retry?:boolean;method?:string;url?:string};
+type Check={state:string;reference?:string;retry?:boolean;method?:string;url?:string};
 const messages:Record<string,string>={
   starting:'Creating your link…', pending:'Awaiting completion on BytID',
   verified:'ID, liveness and face match verified', expired:'Link expired',
   face_mismatch:'Face did not match', face_unavailable:'No usable registry photo',
   not_found:'ID not found', liveness_failed:'Liveness failed', error:'Provider error',
+  rejected:'Request rejected. Resolve the issue before retrying.',
   review:'Unconfirmed. Check the BytID dashboard.'
 };
 export default function Identity(){
@@ -47,6 +48,21 @@ export default function Identity(){
       <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Start paid verification</button>
     </>:<>
       {check&&<p role="status" className="notice">{check.method?.toUpperCase()} · {messages[check.state]}</p>}
+      {check?.reference&&<>
+        <p>Give this reference only to BytID support. Ask for the existing hosted KYC request ID and access to the original link.</p>
+        <code className="block break-all my-3 select-all">{check.reference}</code>
+        <form onSubmit={async e=>{
+          e.preventDefault();
+          const id=String(new FormData(e.currentTarget).get('id')).trim();
+          setBusy(true);setError('');
+          try{setCheck(await api<Check>('identity/recover',{id}))}
+          catch(e){setError(e instanceof Error?e.message:'Unable to check request.')}
+          finally{setBusy(false)}
+        }}>
+          <label>BytID KYC request ID<input required name="id" maxLength={36} autoComplete="off" placeholder="Request ID only, never your BVN"/></label>
+          <button className="alternate" disabled={busy}>Check existing request</button>
+        </form>
+      </>}
       {check?.retry&&<>
         <p>Check live Verification Links first. If a link exists, do not retry.</p>
         <label className="block my-4 text-sm"><input type="checkbox" checked={consent} disabled={busy} onChange={e=>setConsent(e.target.checked)}/> No new link appeared. I consent to retrying the paid {check.method?.toUpperCase()} and face check with the same reference.</label>
@@ -57,7 +73,7 @@ export default function Identity(){
         <QRCodeSVG className="mx-auto my-3" value={check.url} size={210} marginSize={4}/>
         <a className="underline" target="_blank" rel="noreferrer" href={check.url}>Open BytID on this device</a>
       </>}
-      {check?.state==='pending'&&!check.url&&<p>Link unavailable after restart. Check your BytID dashboard.</p>}
+      {check?.state==='pending'&&!check.url&&<p>Use the original BytID link to complete this check, then refresh here.</p>}
       {check?.state!=='verified'&&<button className="alternate" disabled={busy} onClick={()=>submit(false)}>Refresh status</button>}
     </>}
   </section>;

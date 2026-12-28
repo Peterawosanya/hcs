@@ -25,7 +25,9 @@ export function bytid(key,send=fetch){
     const result=await response.json().catch(()=>null);
     if(!response.ok||result?.success!==true){
       const reason=reasons.get(result?.error?.code);
-      throw new ProviderError(reason||'BytID returned HTTP '+response.status+' without a confirmed result.');
+      const error=new ProviderError(reason||'BytID returned HTTP '+response.status+' without a confirmed result.');
+      error.rejected=[400,401,402,403,422,429].includes(response.status)&&!!reason&&result.error.code!=='duplicate_reference';
+      throw error;
     }
     if(result.data?.environment!=='live')throw new ProviderError('BytID did not confirm the live environment.');
     return result.data;
@@ -54,7 +56,7 @@ export async function identityRoutes(app,{db,current,identity,limit}){
   function view(row){
     if(!row)return {state:'ready'};
     const {state,method,reference}=row;
-    return {state,method,...(state==='review'&&!row.provider_id?{retry:true}:{}),url:state==='pending'?links.get(reference):undefined};
+    return {state,method,...(state==='rejected'?{retry:true}:state==='review'&&!row.provider_id?{reference}:{}),url:state==='pending'?links.get(reference):undefined};
   }
   app.post('/api/identity/start',async req=>{
     const user=await current(req);
@@ -64,7 +66,7 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     await limit(req.body.retry===true?'live-retry':'live-start',3);
     const row=req.body.retry===true?
       await one(db,`UPDATE pilot_identity SET state='starting',consented=now()
-        WHERE owner=$1 AND method=$2 AND state='review' AND provider_id IS NULL RETURNING *`,[user.id,method]):
+        WHERE owner=$1 AND method=$2 AND state='rejected' AND provider_id IS NULL RETURNING *`,[user.id,method]):
       await one(db,`INSERT INTO pilot_identity(owner,method,reference,state)
       VALUES($1,$2,$3,'starting') ON CONFLICT DO NOTHING RETURNING *`,[user.id,method,randomUUID()]);
     if(!row)fail(409,'A check already exists. Refresh its status.');
@@ -80,13 +82,33 @@ export async function identityRoutes(app,{db,current,identity,limit}){
       links.set(reference,url.href);
       return view(saved);
     }catch(error){
-      await db.query("UPDATE pilot_identity SET state='review' WHERE reference=$1",[reference]);
+      await db.query("UPDATE pilot_identity SET state=$2 WHERE reference=$1",[reference,error.rejected?'rejected':'review']);
       const message=error instanceof ProviderError?error.message:
         error.name==='TimeoutError'?'BytID timed out. Check Verification Links before retrying.':
         error instanceof TypeError?'Connection to BytID failed. Check your internet and Verification Links.':
         'Local storage failed. Check Verification Links before retrying.';
       fail(502,message);
     }
+  });
+  app.post('/api/identity/recover',async req=>{
+    const user=await current(req);
+    const row=await read(user.id);
+    const id=req.body.id;
+    if(row?.state!=='review'||row.provider_id||typeof id!=='string'||!/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))
+      fail(400,'Enter the hosted KYC request ID from BytID.');
+    await limit('recover:'+user.id,8);
+    let data;
+    try{data=await identity(id)}catch{fail(502,'Unable to confirm this request with BytID. Check the ID.')}
+    if(data.id!==id||data.reference!==row.reference||data.environment!=='live'||
+      data.id_types?.length!==1||data.id_types[0]!==row.method||(data.id_type&&data.id_type!==row.method))
+      fail(409,'This request does not match your original check.');
+    const state=outcome(data,row.method);
+    if(state==='review')fail(409,'BytID has not returned a conclusive status.');
+    const saved=await one(db,`UPDATE pilot_identity SET provider_id=$1,state=$2
+      WHERE owner=$3 AND reference=$4 AND state='review' AND provider_id IS NULL RETURNING *`,
+      [id,state,user.id,row.reference]);
+    if(!saved)fail(409,'Refresh your status.');
+    return view(saved);
   });
   app.post('/api/identity/status',async req=>{
     const user=await current(req);

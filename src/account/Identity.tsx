@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {QRCodeSVG} from 'qrcode.react';
 import {api} from './api';
 
-type Check={state:string;previous?:string;reference?:string;retry?:boolean;method?:string;url?:string};
+type Check={state:string;first?:string;previous?:string;reference?:string;retry?:boolean;method?:string;url?:string};
 const messages:Record<string,string>={
   starting:'Creating your link…', pending:'Awaiting completion on BytID',
   verified:'ID, liveness and face match verified', expired:'Link expired',
@@ -49,10 +49,11 @@ export default function Identity(){
       <button className="forward" disabled={busy||!consent} onClick={()=>submit(true)}>Start paid verification</button>
     </>:<>
       {check&&<p role="status" className="notice">{check.method?.toUpperCase()} · {messages[check.state]}</p>}
+      {check?.first&&<details><summary>Original reference for support</summary><code className="break-all">{check.first}</code></details>}
       {check?.previous&&<details><summary>Previous reference for support</summary><code className="break-all">{check.previous}</code></details>}
       {check?.reference&&<>
-        {!check.previous&&<>
-          <p>You can replace this unconfirmed request once. The original link may still work. Use only the new one.</p>
+        {!check.first&&<>
+          <p>Recover the existing link below if available. Otherwise, you can request a new link. Use only the newest one.</p>
           <label className="block my-4 text-sm"><input type="checkbox" checked={replace} disabled={busy} onChange={e=>setReplace(e.target.checked)}/> I consent to a new {check.method?.toUpperCase()}, liveness and face check and authorize separate BytID charges.</label>
           <button className="forward" disabled={busy||!replace} onClick={()=>submit(true)}>Start new {check.method?.toUpperCase()} request</button>
         </>}

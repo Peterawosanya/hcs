@@ -34,6 +34,17 @@ export function bytid(key,send=fetch){
   };
 }
 
+export function hostedLink(data,reference){
+  const url=URL.parse(data.url);
+  if(data.reference!==reference||data.status!=='pending'||typeof data.id!=='string'||
+    !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(data.id))
+    throw new ProviderError('BytID returned inconsistent request details. Check Verification Links.');
+  if(!url||!['https://bytid.com','https://verify.elasto.ng','https://verify.bytid.com'].includes(url.origin)||
+    url.username||url.password||url.search||url.pathname!=='/kyc/'+data.id||!url.hash)
+    throw new ProviderError('BytID link failed domain, path or token validation. Check Verification Links.');
+  return url.href;
+}
+
 export function outcome(data,method){
   if(data.status==='expired'||(data.status==='pending'&&Date.parse(data.expires_at)<=Date.now()))return 'expired';
   if(data.status==='pending')return 'pending';
@@ -51,14 +62,15 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     method text NOT NULL, consented timestamptz NOT NULL DEFAULT now(),
     reference uuid UNIQUE NOT NULL, provider_id uuid, state text NOT NULL)`);
   await db.exec(`ALTER TABLE pilot_identity ADD COLUMN IF NOT EXISTS previous_reference uuid,
-    ADD COLUMN IF NOT EXISTS previous_consent timestamptz`);
+    ADD COLUMN IF NOT EXISTS previous_consent timestamptz,
+    ADD COLUMN IF NOT EXISTS first_reference uuid, ADD COLUMN IF NOT EXISTS first_consent timestamptz`);
   await db.exec("UPDATE pilot_identity SET state='review' WHERE state='starting' AND provider_id IS NULL");
   const links=new Map();
   const read=owner=>one(db,'SELECT * FROM pilot_identity WHERE owner=$1',[owner]);
   function view(row){
     if(!row)return {state:'ready'};
     const {state,method,reference}=row;
-    return {state,method,previous:row.previous_reference||undefined,...(state==='rejected'?{retry:true}:state==='review'&&!row.provider_id?{reference}:{}),url:state==='pending'?links.get(reference):undefined};
+    return {state,method,first:row.first_reference||undefined,previous:row.previous_reference||undefined,...(state==='rejected'?{retry:true}:state==='review'&&!row.provider_id?{reference}:{}),url:state==='pending'?links.get(reference):undefined};
   }
   app.post('/api/identity/start',async req=>{
     const user=await current(req);
@@ -70,9 +82,10 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     if(replacing&&(req.body.retry||req.body.acceptNewCharges!==true||
       typeof req.body.replace!=='string'||!/^[a-f0-9-]{36}$/.test(req.body.replace)))fail();
     const row=replacing?
-      await one(db,`UPDATE pilot_identity SET previous_reference=reference,previous_consent=consented,
+      await one(db,`UPDATE pilot_identity SET first_reference=previous_reference,first_consent=previous_consent,
+        previous_reference=reference,previous_consent=consented,
         reference=$1,consented=now(),state='starting'
-        WHERE owner=$2 AND method=$3 AND reference::text=$4 AND previous_reference IS NULL
+        WHERE owner=$2 AND method=$3 AND reference::text=$4 AND first_reference IS NULL
         AND state='review' AND provider_id IS NULL RETURNING *`,[randomUUID(),user.id,method,req.body.replace]):
       req.body.retry===true?
       await one(db,`UPDATE pilot_identity SET state='starting',consented=now()
@@ -83,13 +96,10 @@ export async function identityRoutes(app,{db,current,identity,limit}){
     const {reference}=row;
     try{
       const data=await identity(null,{reference,id_types:[method]});
-      const url=URL.parse(data.url);
-      if(!url||data.reference!==reference||data.status!=='pending'||!/^([a-f0-9]{8}-([a-f0-9]{4}-){3}[a-f0-9]{12})$/i.test(data.id)||
-        !['https://verify.elasto.ng','https://verify.bytid.com'].includes(url.origin)||url.username||url.password||
-        url.pathname!=='/kyc/'+data.id||!url.hash)throw new ProviderError('BytID returned an unexpected link or request ID. Check Verification Links before retrying.');
+      const href=hostedLink(data,reference);
       const saved=await one(db,"UPDATE pilot_identity SET provider_id=$1,state='pending' WHERE reference=$2 RETURNING *",[data.id,reference]);
       if(!saved)throw Error('Profile removed');
-      links.set(reference,url.href);
+      links.set(reference,href);
       return view(saved);
     }catch(error){
       await db.query("UPDATE pilot_identity SET state=$2 WHERE reference=$1",[reference,error.rejected?'rejected':'review']);

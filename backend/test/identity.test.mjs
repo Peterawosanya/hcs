@@ -2,10 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PGlite} from '@electric-sql/pglite';
 import {randomUUID,randomBytes} from 'node:crypto';
-import {bytid,outcome} from '../identity.mjs';
+import {bytid,outcome,hostedLink} from '../identity.mjs';
 import {makeApp} from '../api.mjs';
 import {pilotDatabase} from '../pilot.mjs';
 import {vault} from '../security.mjs';
+
+test('BytID hosted URL accepts the observed domain and rejects unrelated links',()=>{
+  const id=randomUUID(),reference=randomUUID();
+  const url='https://bytid.com/kyc/'+id+'#fake';
+  const data={id,reference,url,status:'pending'};
+  assert.equal(hostedLink(data,reference),url);
+  for(const bad of [url.replace('bytid.com','bytid.com.example.org'),url.replace(id,randomUUID()),url.split('#')[0],url.replace('https','http'),url.replace('bytid.com','x@bytid.com')])
+    assert.throws(()=>hostedLink({...data,url:bad},reference));
+  assert.throws(()=>hostedLink(data,randomUUID()));
+});
 
 const passed={status:'completed',outcome:'verified',id_type:'nin',liveness:{status:'passed'},
   verification:{status:'verified',face_match:{status:'matched',liveness:'passed'}}};

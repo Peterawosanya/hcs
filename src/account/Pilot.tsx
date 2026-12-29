@@ -1,3 +1,4 @@
+import Credit from './Credit';
 import {EmailPilot} from './EmailPilot';
 import Identity from './Identity';
 import {useEffect,useState} from 'react';
@@ -69,6 +70,7 @@ export default function Pilot(){
           <p className="pt-3">No bank account is created. Your profile is stored locally.</p>
         </section>
         {user?.identity&&<Identity key={user.profile}/>}
+        {user?.identity&&user.emailVerified&&<Credit key={user.profile}/>}
         {user&&<button className="alternate" disabled={busy} onClick={()=>act('remove')}>Delete local profile</button>}
       </main>
     </div>

@@ -1,3 +1,4 @@
+import {creditRoutes} from './credit.mjs';
 import {pilotEmail} from './email-pilot.mjs';
 import {identityRoutes} from './identity.mjs';
 import Fastify from 'fastify';
@@ -16,7 +17,7 @@ const otp=()=>String(randomInt(100000,1000000));
 const validPin=pin=>typeof pin==='string' && /^\d{6}$/.test(pin) && !/^(\d)\1{5}$|^123456$|^654321$/.test(pin);
 const wrong=()=>fail(401,'Verification failed. Check your details or request new codes.');
 
-export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail}){
+export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail,credit}){
   if(identity && !pilot)throw Error('Live identity requires local pilot');
   if(pilot && (!board || sandbox || deliver || origin!==(identity?'http://localhost:4192':'http://localhost:4191')))throw Error('Local passkey pilot only');
   const site=new URL(origin);
@@ -84,6 +85,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
   if(pilot){
     const emailStatus=await pilotEmail(app,{db,hash,pinHash,verify,limit,current,issue,setSession,mail});
     const forget=identity?await identityRoutes(app,{db,current,identity,limit}):null;
+    if(identity&&credit)await creditRoutes(app,{db,current,identity,credit,limit});
     passkeys(app,{origin,rpID:site.hostname,db,current,store,hash,open,issue,setSession,limit,pilot});
     app.get('/api/account',async req=>{
       const user=await current(req);

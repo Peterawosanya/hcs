@@ -1,3 +1,4 @@
+import {creditProvider} from './credit.mjs';
 import {readFile,writeFile} from 'node:fs/promises';
 import {parseEnv} from 'node:util';
 import {bytid} from './identity.mjs';
@@ -24,10 +25,11 @@ export async function pilotDatabase(db){
 if(import.meta.main){
   if(process.env.NODE_ENV==='production'||process.env.VERCEL)throw Error('Local use only');
   const live=process.argv.includes('--identity');
-  let identity;
+  let identity,credit;
   if(live){
     const key=parseEnv(await readFile(join(homedir(),'.heritage-bytid.env'),'utf8')).BYTID_LIVE_KEY;
     identity=bytid(key);
+    credit=creditProvider(key);
     // Verify credentials without creating a KYC request or exposing wallet details.
     const response=await fetch('https://api.bytid.com/v1/balance',{
       headers:{Authorization:'Bearer '+key},redirect:'error',signal:AbortSignal.timeout(15000)
@@ -60,7 +62,7 @@ if(import.meta.main){
     if(!response.ok||!(await response.json()).id)throw Error('Email rejected');
   };
   mail.ready=async()=>!!(await mailSettings()).RESEND_API_KEY?.startsWith('re_');
-  const app=await makeApp({db,origin,secret,mail,board:true,pilot:true,identity});
+  const app=await makeApp({db,origin,secret,mail,board:true,pilot:true,identity,credit});
   await app.register(serve,{root:fileURLToPath(new URL(live?'../identity.local':'../pilot.local',import.meta.url))});
   app.addHook('onClose',()=>db.close());
   await app.listen({host:'127.0.0.1',port});

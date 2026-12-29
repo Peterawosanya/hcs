@@ -1,7 +1,7 @@
 import {startAuthentication,startRegistration} from '@simplewebauthn/browser';
 
 export type Account = {
-  board:boolean; sandbox:boolean; phone:string; email:string; role:string; sid:string;
+  operations?:boolean; board:boolean; sandbox:boolean; phone:string; email:string; role:string; sid:string;
   sessions:{id:string;device:string;seen:string}[];
   keys:{credential:string;created:string}[];
   checks:{method:string;status:string;created:string}[];
@@ -17,7 +17,7 @@ export async function api<T>(route:string,body?:object):Promise<T>{
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Account server is not connected.');
   const result=await response.json();
   if(!response.ok){
-    if(response.status===401 && location.pathname==='/app' && !route.startsWith('passkeys'))location.replace('/login');
+    if(response.status===401 && ['/app','/admin'].includes(location.pathname) && !route.startsWith('passkeys'))location.replace('/login');
     throw Error(result.error||'Unable to complete request.');
   }
   return result;

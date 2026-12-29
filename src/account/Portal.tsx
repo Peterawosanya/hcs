@@ -6,7 +6,9 @@ import '../index.css';
 import '../pages/customer/access.css';
 import './style.css';
 
-const path=location.pathname;
+import Platform from './Platform';
+const integrated=import.meta.env.MODE==='platform'||import.meta.env.HCS_PLATFORM===true;
+const path=location.pathname==='/admin'&&integrated?'/app':location.pathname;
 const kind=path==='/signup'?'signup':path==='/recover'?'recover':'login';
 const title={signup:'Create your account',login:'Welcome back',recover:'Recover access'};
 const time=(date:string)=>new Date(date).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
@@ -20,7 +22,7 @@ export default function Portal(){
   const [challenge,setChallenge]=useState<Challenge>();
   const [method,choose]=useState('bvn');
   const [consent,setConsent]=useState(false);
-  const [audit,setAudit]=useState<{account:string;event:string;created:string}[]>([]);
+  const [audit,setAudit]=useState<{account:string;event:string;created:string;subject?:string}[]>([]);
   const reload=async()=>setAccount(await api<Account>('account'));
   useEffect(()=>{
     document.title=(path==='/app'?'Your account':title[kind])+' · Heritage';
@@ -47,7 +49,7 @@ export default function Portal(){
         setChallenge(await api<Challenge>('auth/start',{kind,...fields}));
         window.scrollTo(0,0);
       }else{
-        if(fields.pin!==fields.confirm)throw Error('The PINs do not match.');
+        if(fields.pin!==fields.confirm)throw Error('The entries do not match.');
         const result=await api<{reset?:boolean}>('auth/finish',{token:challenge.token,sms:fields.sms,mail:fields.mail,pin:fields.pin});
         location.replace(result.reset?'/login?reset=1':'/app');
       }
@@ -59,26 +61,27 @@ export default function Portal(){
   const alert=error&&<p role="alert" className="notice">{error}</p>;
   const form=<form key={challenge?'confirm':'start'} onSubmit={submit}>
     <h1>{challenge?'Confirm your details':title[kind]}<em>.</em></h1>
-    {location.search==='?reset=1'&&<p>Sign in with your new PIN.</p>}
+    {location.search==='?reset=1'&&<p>Sign in with your new credentials.</p>}
     {challenge?<p>Codes expire in five minutes. {kind==='login'?'Confirm your phone number.':'Confirm your phone number and email.'}</p>:
-      <p>{kind==='login'?'Use your mobile number and six-digit PIN.':kind==='signup'?'Verify your phone and email to create a Heritage profile.':'Confirm both contacts to reset your PIN and revoke existing sessions and passkeys.'}</p>}
-    {health?.board&&<div className="testNote">{challenge?'Local test codes · No messages sent':'Use sample contacts and a test PIN only.'}
+      <p>{kind==='login'?(integrated?'Use your email and password, then confirm the SMS code.':'Use your mobile number and six-digit PIN.'):kind==='signup'?'Verify your phone and email to create a Heritage profile.':'Confirm both contacts to reset access and revoke existing sessions and passkeys.'}</p>}
+    {health?.board&&<div className="testNote">{challenge?'Local test codes · No messages sent':'Use sample contacts and test credentials only.'}
       {challenge?.test&&<strong>SMS {challenge.test.sms} {challenge.test.mail&&' · Email '+challenge.test.mail}</strong>}</div>}
     <fieldset disabled={busy||!health}>
-      {!challenge?<><label>Mobile number<input type="tel" name="phone" placeholder="08000000123" required autoComplete="tel"
-        defaultValue={health?.board?'08000000123':''}/></label>
-        {kind!=='login'&&<label>Email address<input name="email" type="email" required autoComplete="email" defaultValue={health?.board?'board@example.test':''}/></label>}
+      {!challenge?<>{(!integrated||kind!=='login')&&<label>Mobile number<input type="tel" name="phone" placeholder="08000000123" required autoComplete="tel"
+        defaultValue={health?.board?'08000000123':''}/></label>}
+        {(integrated||kind!=='login')&&<label>Email address<input name="email" type="email" required autoComplete="email" defaultValue={health?.board?'board@example.test':''}/></label>}
       </>:<>
         <label>SMS code<input name="sms" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required/></label>
         {kind!=='login'&&<label>Email code<input name="mail" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="off"/></label>}
       </>}
       {((kind==='login')!==!!challenge)&&<>
-        <label>{challenge?'New PIN':'Login PIN'}<input name="pin" type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete={challenge?'new-password':'current-password'} placeholder="6 digits"/></label>
-        {challenge&&<label>Confirm PIN<input name="confirm" type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="new-password"/></label>}
+        {integrated?<label>{challenge?'New password':'Password'}<input name="pin" type="password" minLength={15} maxLength={256} placeholder="15 characters minimum" required autoComplete={challenge?'new-password':'current-password'}/></label>:<label>{challenge?'New PIN':'Login PIN'}<input name="pin" type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete={challenge?'new-password':'current-password'} placeholder="6 digits"/></label>}
+        {challenge&&integrated&&<label>Confirm password<input name="confirm" type="password" minLength={15} maxLength={256} required autoComplete="new-password"/></label>}
+        {challenge&&!integrated&&<label>Confirm PIN<input name="confirm" type="password" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="new-password"/></label>}
       </>}
       {alert}
-      {!challenge&&kind==='login'&&<a className="forgot" href="/recover">Forgot PIN?</a>}
-      <button className="forward">{busy?'Please wait…':challenge?kind==='recover'?'Reset PIN':kind==='signup'?'Create profile':'Sign in':'Request verification code'} <ArrowRight size={18}/></button>
+      {!challenge&&kind==='login'&&<a className="forgot" href="/recover">Recover access</a>}
+      <button className="forward">{busy?'Please wait…':challenge?kind==='recover'?'Reset access':kind==='signup'?'Create profile':'Sign in':'Request verification code'} <ArrowRight size={18}/></button>
       {challenge?<button type="button" className="alternate" onClick={()=>{setChallenge(undefined);setError('')}}>Change details or request new codes</button>:
         kind==='login'&&<button type="button" className="alternate" onClick={()=>run(async()=>{await passkey(false);location.replace('/app')})}><Fingerprint/>Sign in with a passkey</button>}
     </fieldset>
@@ -103,11 +106,12 @@ export default function Portal(){
     </section>
     <section><h2>Signed-in devices</h2>{account.sessions.map(s=><div className="record" key={s.id}><Smartphone size={16}/>{s.device} · {time(s.seen)}{s.id===account.sid?<b>This device</b>:<button onClick={()=>run(()=>revoke('session',s.id))}>Revoke</button>}</div>)}</section>
     {account.role==='reviewer'&&<section><button className="alternate" onClick={()=>run(async()=>setAudit(await api('staff/audit')))}>View access log</button>
-      {audit.map((a,i)=><div className="record" key={i}>{time(a.created)} · {a.account} · {a.event}</div>)}</section>}
+      {audit.map((a,i)=><div className="record" key={i}>{time(a.created)} · {a.account} · {a.event} {a.subject&&'· '+a.subject}</div>)}</section>}
   </>;
+  if(integrated&&account?.operations)return <Platform key={account.sid} account={account} security={profile} dark={dark} toggle={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}/>;
   return <div className="entry auth" data-dark={dark}>
     <div className="entryFrame">
-      <header><HeritageLogo className="w-24"/>{health?.board&&<strong>Board test</strong>}<button aria-label="Toggle theme" onClick={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}>{dark?<Sun/>:<Moon/>}</button></header>
+      <header><HeritageLogo className="w-24"/>{health?.board&&<strong>{integrated?'Synthetic test':'Board test'}</strong>}<button aria-label="Toggle theme" onClick={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}>{dark?<Sun/>:<Moon/>}</button></header>
       <aside aria-hidden="true"><svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
         <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg></aside>
       <main>{path==='/app'?profile||alert||<p>Checking session…</p>:health?form:alert||<p>Connecting…</p>}

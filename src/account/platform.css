@@ -1,0 +1,25 @@
+.platform{font-family:"IBM Plex Sans Variable",sans-serif;padding-bottom:100px}
+.platform .heading,.platform .pair{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.platform .stack{display:grid;gap:16px;max-width:740px;margin-inline:auto;overflow-wrap:anywhere}
+.platform .stack .stack{margin:0;width:100%}
+.platform .heading h1{margin:14px 0}
+.platform .flag{background:#ff791e18;border-left:3px solid #ff791e;padding:12px 16px;margin-bottom:12px;font-size:14px}
+.platform .cta,.platform .subtle,.platform .alternate,.platform .forward{padding:12px 20px;border-radius:28px;font-weight:650;background:#ff791e;color:#171717;display:flex;gap:10px;justify-content:center;align-items:center}
+.platform .subtle,.platform .alternate{color:var(--fg);background:var(--paper);border:1px solid var(--line)}
+.platform button:disabled{opacity:.55;cursor:not-allowed}
+.platform input:not([type=checkbox]),.platform select{display:block;width:100%;margin-top:7px;border:1px solid var(--line);border-radius:14px;background:var(--paper);color:var(--fg);padding:14px;font-size:16px}
+.platform .panel small{margin:0;font-size:13px;font-weight:600;letter-spacing:0;text-transform:capitalize}
+.platform .pair span{border-radius:12px;background:var(--bg);padding:10px 14px;flex:1}
+.platform .auth{--link:var(--accent);max-width:740px;margin:auto}
+.platform .auth .record{overflow-wrap:anywhere;flex-wrap:wrap}
+.platform .investBanner{display:flex;grid-column:1/-1;align-items:center;justify-content:space-between;gap:12px;padding:18px 22px;background:#ff791e;color:#191919;border-radius:20px;text-align:left;font-weight:700}
+.platform .investBanner small{display:block;color:#412000;font-weight:500;margin-top:3px}
+.platform .investBanner>span:last-child{white-space:nowrap;font-size:14px}
+.platform .stack .panel{width:100%}
+.platform .panel.balance{min-height:220px}
+.platform .panel.balance span,.platform .panel.balance div{text-shadow:0 1px 5px #000}
+.platform .balance span{max-width:70%}
+.platform .panel h2{flex-wrap:wrap;gap:6px}
+.platform .panel a{color:var(--accent);font-weight:600}
+.platform input[type=checkbox]{accent-color:#ed690d;width:18px;height:18px;vertical-align:middle}
+@media(max-width:999px){.platform nav svg{width:20px;height:20px}.platform header{gap:12px}}

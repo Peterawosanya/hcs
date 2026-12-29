@@ -3,7 +3,8 @@ import {readFile} from 'node:fs/promises';
 
 export async function migrate(db) {
   const sql=await readFile(new URL('./migrations/001.sql',import.meta.url),'utf8');
-  await db.transaction(async tx=>{ await tx.exec(sql) });
+  const operations=await readFile(new URL('./migrations/002.sql',import.meta.url),'utf8');
+  await db.transaction(async tx=>{ await tx.exec(sql);await tx.exec(operations) });
 }
 
 export function postgres(connectionString, ca) {

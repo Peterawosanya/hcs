@@ -1,3 +1,4 @@
+import {operationsRoutes} from './operations.mjs';
 import {creditRoutes} from './credit.mjs';
 import {pilotEmail} from './email-pilot.mjs';
 import {identityRoutes} from './identity.mjs';
@@ -17,7 +18,9 @@ const otp=()=>String(randomInt(100000,1000000));
 const validPin=pin=>typeof pin==='string' && /^\d{6}$/.test(pin) && !/^(\d)\1{5}$|^123456$|^654321$/.test(pin);
 const wrong=()=>fail(401,'Verification failed. Check your details or request new codes.');
 
-export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail,credit}){
+export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail,credit,operations}){
+  if(operations&&(pilot||sandbox||board!==!!operations.synthetic||board&&origin!=='http://localhost:4193'))
+    throw Error('Invalid operations environment');
   if(identity && !pilot)throw Error('Live identity requires local pilot');
   if(pilot && (!board || sandbox || deliver || origin!==(identity?'http://localhost:4192':'http://localhost:4191')))throw Error('Local passkey pilot only');
   const site=new URL(origin);
@@ -26,7 +29,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
   if(!board && (!deliver || sandbox))throw Error('Production requires a delivery service and excludes sandbox checks');
   const app=Fastify({bodyLimit:32768,logger:false,requestTimeout:15000});
   const {hash,open,seal,pinHash,verify}=vault(secret);
-  const name=identity?'hcs-live-pilot':pilot?'hcs-pilot':board?'hcs-test':'__Host-hcs';
+  const name=operations&&board?'hcs-integration':identity?'hcs-live-pilot':pilot?'hcs-pilot':board?'hcs-test':'__Host-hcs';
   const options={path:'/',httpOnly:true,sameSite:'strict',secure:!board};
   await app.register(cookie);
   await app.register(rateLimit,{max:board?300:90,timeWindow:60000});
@@ -40,6 +43,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
     reply.header('Cache-Control','no-store').header('X-Content-Type-Options','nosniff')
       .header('Referrer-Policy','no-referrer')
       .header('Content-Security-Policy',"default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'");
+    if(!board)reply.header('Strict-Transport-Security','max-age=31536000');
     if(board && req.headers.host!==site.host)fail(403);
     if(!['GET','HEAD'].includes(req.method) && (req.headers.origin!==origin ||
       req.headers['content-type']?.split(';')[0]!=='application/json'))fail(403,'Request rejected.');
@@ -108,21 +112,24 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
     });
     return app;
   }
+  if(operations)operationsRoutes(app,{db,current,seal,open,limit,operations});
   app.post('/api/auth/start',async req=>{
     const {kind,pin}=req.body;
-    const phone=String(req.body.phone||'').trim().replace(/^0/,'+234');
+    let phone=String(req.body.phone||'').trim().replace(/^0/,'+234');
     const email=String(req.body.email||'').trim().toLowerCase();
-    if(!['signup','login','recover'].includes(kind)||!/^\+234[789]\d{9}$/.test(phone))fail();
-    if(kind!=='login'&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254))fail();
-    if(board && (!phone.startsWith('+234800000') || (kind!=='login'&&!email.endsWith('@example.test'))))
+    const byEmail=!!operations&&kind==='login';
+    if(!['signup','login','recover'].includes(kind)||!byEmail&&!/^\+234[789]\d{9}$/.test(phone))fail();
+    if((kind!=='login'||byEmail)&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254))fail();
+    if(board && ((!byEmail&&!phone.startsWith('+234800000')) || ((kind!=='login'||byEmail)&&!email.endsWith('@example.test'))))
       fail(400,'Use a test number starting 0800000 and an @example.test email.');
-    await limit('start'+phone,board?25:6);
+    await limit('start'+(byEmail?email:phone),board?25:6);
     if(kind!=='login')await limit('mail'+email,board?25:6);
-    const user=await one(db,'SELECT id,pin_hash,email_key,version FROM hcs_users WHERE phone_key=$1',[hash('phone',phone)]);
+    const user=byEmail?await one(db,'SELECT id,pin_hash,email_key,version,contact FROM hcs_users WHERE email_key=$1',[hash('email',email)]):await one(db,'SELECT id,pin_hash,email_key,version FROM hcs_users WHERE phone_key=$1',[hash('phone',phone)]);
     if(kind==='login'){
-      if(typeof pin!=='string'||!/^\d{6}$/.test(pin))wrong();
+      if(typeof pin!=='string'||pin.length>256||(!operations&&!/^\d{6}$/.test(pin)))wrong();
       if(!await verify(pin,user?.pin_hash)){await audit(db,user?.id??null,'login.denied');wrong()}
     }
+    if(byEmail)phone=open(user.contact,user.id).phone;
     const sms=otp(),mail=kind==='login'?'':otp();
     const allowed=kind!=='recover'||user?.email_key===hash('email',email);
     const token=await store(kind,{phone,email,sms,mail,allowed,user:user?.id,version:user?.version});
@@ -145,7 +152,8 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       if(!equal(data.sms,sms)||!equal(data.mail,mail)||!data.allowed){
         await audit(tx,data.user??null,'code.denied');return;
       }
-      if(row.kind!=='login'&&!validPin(pin))fail(400,'Choose six digits without repeated or sequential patterns.');
+      if(row.kind!=='login'&&operations&&(typeof pin!=='string'||[...pin].length<15||pin.length>256))fail(400,'Use a password of 15 to 256 characters.');
+      if(row.kind!=='login'&&!operations&&!validPin(pin))fail(400,'Choose six digits without repeated or sequential patterns.');
       await tx.query('DELETE FROM hcs_challenges WHERE token=$1',[key]);
       let user=data.user;
       if(row.kind==='signup'){
@@ -187,7 +195,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       AND expires>now() AND seen>now()-interval '20 minutes' ORDER BY seen DESC`,[user.id])).rows;
     const keys=(await db.query('SELECT credential,created FROM hcs_passkeys WHERE owner=$1',[user.id])).rows;
     const checks=board?(await db.query('SELECT method,status,created FROM hcs_sandbox_checks WHERE owner=$1 ORDER BY created DESC LIMIT 5',[user.id])).rows:[];
-    return {phone:phone.slice(-4),email:email[0]+'•••@'+email.split('@')[1],role:user.role,sid:user.sid,sessions,keys,checks,board,sandbox:!!sandbox};
+    return {operations:!!operations,phone:phone.slice(-4),email:email[0]+'•••@'+email.split('@')[1],role:user.role,sid:user.sid,sessions,keys,checks,board,sandbox:!!sandbox};
   });
   app.post('/api/account/revoke',async req=>{
     const owner=await current(req);
@@ -204,7 +212,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
     const user=await current(req);
     if(user.role!=='reviewer')fail(403,'Staff access required.');
     await audit(db,user.id,'audit.viewed');
-    return (await db.query('SELECT event,created,left(actor::text,8) AS account FROM hcs_audit ORDER BY id DESC LIMIT 50')).rows;
+    return (await db.query('SELECT event,created,left(subject::text,8) AS subject,left(actor::text,8) AS account FROM hcs_audit ORDER BY id DESC LIMIT 50')).rows;
   });
   if(board && sandbox)app.post('/api/account/sandbox',async req=>{
     const user=await current(req);

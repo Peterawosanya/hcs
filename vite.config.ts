@@ -6,9 +6,18 @@ import { fileURLToPath, URL } from 'node:url';
 const boardDemo = process.env.VERCEL_GIT_COMMIT_REF === 'staging' ||
   (!process.env.VERCEL && process.env.HCS_BOARD_DEMO === '1');
 
-export default defineConfig({
-  define: { __BOARD_DEMO__: JSON.stringify(boardDemo) },
-  plugins: [react(), {
+export default defineConfig(({mode,command})=>({
+  // Connected production entry. Staging and local prototype builds stay isolated.
+  define: { __BOARD_DEMO__: JSON.stringify(boardDemo), 'import.meta.env.HCS_PLATFORM': JSON.stringify(command==='build'&&mode==='production'&&!boardDemo) },
+  plugins: [react(),{
+    name:'connected-entry',
+    apply:'build',
+    transformIndexHtml:{order:'pre',handler(html){
+      if(boardDemo||mode!=='production')return html;
+      return html.replace('/src/main.tsx','/src/account/main.tsx')
+        .replace(/<link[^>]*fonts\.g(?:oogleapis|static)\.com[^>]*>/g,'');
+    }}
+  }, {
     name: 'board-demo-isolation',
     apply: 'build',
     transformIndexHtml(html) {
@@ -26,4 +35,4 @@ export default defineConfig({
   optimizeDeps: {
     exclude: ['lucide-react'],
   },
-});
+}));

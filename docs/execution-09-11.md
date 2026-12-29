@@ -20,9 +20,9 @@ Successful individual checks do not prove that the profile holder completed both
 Use Node.js 24 and run `npm ci`, `npm --prefix backend ci` and `npm run walkthrough` from the repository root. The walkthrough uses loopback only, a separate local PGlite database under ~/.heritage-integration and generated test codes. Use synthetic data only. Never tunnel this port.
 
 1. Open http://localhost:4193/signup and use a unique number starting 0800000 and ending in four digits, with a unique @example.test email. Enter the displayed test codes and a unique test password of at least 15 characters.
-2. On Home choose Verification, save a sample full name, start each simulation and complete it. Submit for staff review. Optionally share the sample credit summary for 24 hours. Save no real IDs.
+2. Signup continues directly to verification. Save a sample full name, start each simulation and complete it. Submit for staff review. Save no real IDs.
 3. Sign out. Open http://localhost:4193/login as reviewer@example.test with the local-only sample password `local-reviewer-only` and the displayed SMS code. No network delivery occurs. The server role selects the staff screen. Use Customers for recent records and Security for the access log. Approve or decline only the synthetic application you created.
-4. Sign back in as the sample customer. Refresh to see the outcome. Test recovery at /recover. Browser back navigation after logout must not restore a signed-in session.
+4. Sign back in as the sample customer. Refresh to see the outcome. Only after approval can the customer separately share a synthetic credit summary from Home for 24 hours. No credit check runs during signup. Test recovery at /recover. Browser back navigation after logout must not restore a signed-in session.
 
 ![Mobile customer review](customer-mobile.png)
 

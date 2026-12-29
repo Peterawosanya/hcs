@@ -91,7 +91,7 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
       b.state AS bvn,n.state AS nin,c.owner IS NOT NULL AS shared
       FROM hcs_profiles p LEFT JOIN hcs_identity b ON b.owner=p.owner AND b.method='bvn'
       LEFT JOIN hcs_identity n ON n.owner=p.owner AND n.method='nin'
-      LEFT JOIN hcs_credit_reviews c ON c.owner=p.owner AND c.expires>now()
+      LEFT JOIN hcs_credit_reviews c ON c.owner=p.owner AND p.state='approved' AND c.expires>now()
       WHERE p.owner<>$1 ORDER BY (p.state='submitted') DESC,p.updated DESC LIMIT 200`,[user.id]);
     await record(db,user.id,'customers.viewed',null);
     return list.rows.map(({details,shared,...r})=>({...r,name:open(details,r.owner).name,credit:credit_access&&shared}));
@@ -114,18 +114,19 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
     const {owner}=req.body;
     if(!uuid(owner)||owner===user.id)fail();
     const row=await one(db,`SELECT summary FROM hcs_credit_reviews WHERE owner=$1 AND expires>now()
+      AND EXISTS(SELECT 1 FROM hcs_profiles WHERE owner=$1 AND state='approved')
       AND EXISTS(SELECT 1 FROM hcs_users WHERE id=$2 AND role='reviewer' AND credit_access)`,[owner,user.id]);
     if(!row)fail(403,'No current authorization.');
     await record(db,user.id,'credit.viewed',owner);
     return open(row.summary,'credit:'+owner);
   });
-  if(operations.synthetic)app.post('/api/profile/share-test',async req=>{
+  if(operations.synthetic)app.post('/api/services/credit/share-test',async req=>{
     const {id}=await requireRole(req);
     if(req.body.consent!==true)fail();
     const summary=seal({source:'Synthetic bureau',accounts:[{lender:'Example lender',status:'Closed',performance:'Performing'}]},'credit:'+id);
     await db.transaction(async tx=>{
       const saved=await one(tx,`INSERT INTO hcs_credit_reviews(owner,summary,expires)
-        SELECT owner,$2,now()+interval '1 day' FROM hcs_profiles WHERE owner=$1 AND state='submitted'
+        SELECT owner,$2,now()+interval '1 day' FROM hcs_profiles WHERE owner=$1 AND state='approved'
         ON CONFLICT DO NOTHING RETURNING owner`,[id,summary]);
       if(!saved)fail(409);
       await record(tx,id,'test.credit.consent',id);

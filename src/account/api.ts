@@ -17,7 +17,7 @@ export async function api<T>(route:string,body?:object):Promise<T>{
   if(!response.headers.get('content-type')?.includes('application/json'))throw Error('Account server is not connected.');
   const result=await response.json();
   if(!response.ok){
-    if(response.status===401 && ['/app','/admin'].includes(location.pathname) && !route.startsWith('passkeys'))location.replace('/login');
+    if(response.status===401 && (['/app','/admin'].includes(location.pathname)||(location.pathname==='/signup'&&route==='account')) && !route.startsWith('passkeys'))location.replace('/login');
     throw Error(result.error||'Unable to complete request.');
   }
   return result;

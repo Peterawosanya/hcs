@@ -6,7 +6,7 @@ The development branch contains the application and deployment files. It does no
 
 Use a dedicated non-production hosting account, PostgreSQL instance and secret set first. Run the tests and migrations with the same revision as the app. Use a private release artifact. Build from the repository root with `docker build -t heritage-review .`. The two-stage image builds the React portal and serves platform.local with Fastify on port 3000 as an unprivileged user. No Docker daemon was available for local verification. Without Docker use Node 24, `npm ci`, `npm --prefix backend ci` and `npm run build:platform` from the root.
 
-The main `npm run build` emits the connected frontend to dist. A static-only deployment cannot serve its API. The staging Git ref and HCS_BOARD_DEMO=1 retain the simulated Board site. The prototype is accessible via npm run dev. Keep pilot and Board environments independent. Do not use a Vite variable for any secret.
+The main `npm run build` emits the connected frontend to dist. Vercel uses api/heritage.js and the API-first rewrites in vercel.json. The install step must install backend dependencies. A static-only deployment cannot serve its API. The staging Git ref and HCS_BOARD_DEMO=1 retain the simulated Board site. The prototype is accessible via npm run dev. Keep pilot and Board environments independent. Do not use a Vite variable for any secret.
 
 ## Server configuration
 
@@ -27,3 +27,13 @@ Use backend/production.env.example for variable names only. Configure the follow
 4. Use a separate backup runner with matching PostgreSQL tools, age, GNU checksum tools, libpq environment credentials, PGHOST, PGDATABASE, PGSSLROOTCERT, HCS_BACKUP_DIR and HCS_BACKUP_RECIPIENT. Schedule `bash backend/backup.sh` daily and before upgrades. Copy the encrypted artifact and checksum to restricted off-host storage with a reviewed retention policy. Alert on stale backups.
 5. For a drill use a separate isolated server, an empty database named heritage_drill_ followed by a unique suffix, and a private HCS_RESTORE_IDENTITY path. Run `bash backend/restore-drill.sh BACKUP_DIRECTORY` on a trusted backup. Check schema and counts, decrypt a known fixture with the matching key version, disable outbound calls and invalidate restored sessions and challenges before testing sign-in. Record recovery time and data loss. Never restore over the running service. Shell syntax was checked locally. Database restore and failover remain untested.
 6. Roll back by routing traffic to the last compatible image and preserving the database. Test incompatible schema rollback on an isolated restored copy before cutover. The pilot tag is a source recovery point only.
+
+## HCS on Vercel
+
+Use the repository root and Node 24, Vite build command npm run build and output dist. Remove conflicting dashboard overrides of the install command. A branch preview does not automatically change the production alias. Staging is explicitly a simulated Board environment. Never promote a staging build for real onboarding.
+
+Use a separate, stable HTTPS origin for each connected environment. Set HCS_ORIGIN to the exact origin without a trailing slash. Scope the values in backend/production.env.example to the intended deployment. DATABASE_URL or POSTGRES_URL must point to a database with migrations 001 and 002 applied. A require or verify-full sslmode is normalized to driver-enforced certificate verification. Prefer a pooled endpoint for the runtime and a direct connection for controlled migrations.
+
+The Vercel function requires BYTID_LIVE_KEY and HCS_ENABLE_PLATFORM=yes. Do not copy production secrets into untrusted branch previews. OTP_RELAY_URL and OTP_RELAY_TOKEN require a compatible relay, not just an SMS provider API key. Verify SMS and email delivery, migration privileges, the maintenance scheduler, retention and backup restoration in a controlled environment before launch. The API returns JSON with HTTP 503 when disabled or unavailable. Check /api/health for HTTP 200 and JSON with board false before using /signup. Keep public ingress closed pending review. No database changes occur during a build.
+
+New registrations proceed from /signup to /signup?step=identity after both codes and password setup. The only provider requests during onboarding are identity and face checks. Staff review does not trigger a bureau inquiry. A synthetic credit sharing exercise is available separately after approval in the local walkthrough only.

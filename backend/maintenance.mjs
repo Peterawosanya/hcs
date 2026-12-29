@@ -1,5 +1,5 @@
 import {postgres} from './db.mjs';
-const db=postgres(process.env.DATABASE_URL,process.env.PG_CA);
+const db=postgres(process.env.DATABASE_URL||process.env.POSTGRES_URL,process.env.PG_CA);
 try{
   await db.transaction(async tx=>{
     await tx.query('DELETE FROM hcs_challenges WHERE expires<=now() OR tries>=5');

@@ -10,13 +10,13 @@ type Profile={state:string;name:string;reason?:string;synthetic:boolean;availabl
   checks:{method:string;state:string;url?:string}[]};
 type Customer={owner:string;name:string;state:string;updated:string;credit:boolean;bvn?:string;nin?:string;reason?:string};
 type Summary={source:string;accounts:{lender:string;status:string;performance:string}[]};
-type Props={account:Account;security:ReactNode;dark:boolean;toggle:()=>void};
+type Props={onboarding:boolean;account:Account;security:ReactNode;dark:boolean;toggle:()=>void};
 const status:Record<string,string>={draft:'Complete your profile',submitted:'Awaiting staff review',approved:'Profile approved',declined:'Review required'};
 const message=(e:unknown)=>e instanceof Error?e.message:'Please try again.';
 
-export default function Platform({account,security,dark,toggle}:Props){
+export default function Platform({onboarding,account,security,dark,toggle}:Props){
   const staff=account.role==='reviewer';
-  const [tab,setTab]=useState(staff?'Customers':'Home');
+  const [tab,setTab]=useState(staff?'Customers':onboarding?'Verification':'Home');
   const [profile,setProfile]=useState<Profile>();
   const [list,setList]=useState<Customer[]>([]);
   const [busy,setBusy]=useState(false);
@@ -44,10 +44,14 @@ export default function Platform({account,security,dark,toggle}:Props){
     try{await action()}catch(e){setError(message(e))}finally{setBusy(false)}
   }
   function update(route:string,body:object){
-    void run(async()=>setProfile(await api<Profile>('profile'+route,body)));
+    void run(async()=>{
+      const next=await api<Profile>('profile'+route,body);
+      setProfile(next);
+      if(route==='/submit'&&onboarding)location.replace('/app');
+    });
   }
   const go=(name:string)=>{setTab(name);setError('');setNotice('');setCredit(undefined);window.scrollTo(0,0)};
-  const tabs=staff?['Customers','Security']:['Home','Verification','Security'];
+  const tabs=staff?['Customers','Security']:onboarding?['Verification','Security']:['Home','Verification','Security'];
   const count=profile?.checks.filter(c=>c.state==='verified').length??0;
   const shown=list.filter(c=>(c.name+' '+c.state+' '+c.owner).toLowerCase().includes(search.toLowerCase()));
   return <div className={'bank platform'+(dark?' night':'')}>
@@ -97,11 +101,18 @@ export default function Platform({account,security,dark,toggle}:Props){
             <ellipse key={i} cx="245" cy="157" rx="186" ry="82" transform={'rotate('+i*2.6+' 245 157)'}/>)}</svg>
             <span>Available balance</span><strong>—</strong><span>Awaiting our banking partner</span>
             <div className="mt-auto">Transfers and deposits are unavailable.</div></section>
-          <section className="panel credit"><h2>Credit</h2><p>Loan information is unavailable. No borrowing limit has been assigned.</p></section>
+          <section className="panel credit"><h2>Credit</h2><p>Loan information is unavailable. No borrowing limit has been assigned.</p>
+            {profile.synthetic&&profile.state==='approved'&&<button className="subtle mt-4" disabled={busy} onClick={()=>run(async()=>{
+              await api('services/credit/share-test',{consent:true});
+              setNotice('Sample credit summary shared for 24 hours.');
+            })}>Share test credit summary for review</button>}
+          </section>
           <button className="investBanner" onClick={()=>go('Verification')}><span>{status[profile.state]}<small>Identity checks · {count} of 2 complete</small></span><span>View →</span></button>
           <section className="panel activity"><h2>Recent activity</h2><p>Banking activity will appear here once connected.</p></section>
           <section className="panel"><h2>Investments</h2><p>Currently unavailable.</p></section>
         </div>:profile&&<div className="stack">
+          {onboarding&&<div className="flag">Step 3 of 3 · Identity and face verification · {count} of 2 complete
+            {profile.state!=='draft'&&<a href="/app"> · Return to dashboard</a>}</div>}
           <section className="panel stack"><h2>{status[profile.state]}</h2><p>{account.email} · Phone ending {account.phone}</p>
             {profile.reason&&<p>{profile.reason} · Contact Heritage for review.</p>}
             {profile.state==='draft'&&!profile.checks.length?<form className="stack" onSubmit={e=>{
@@ -122,7 +133,7 @@ export default function Platform({account,security,dark,toggle}:Props){
             </section>;
           })}
           {profile.state==='draft'&&profile.name&&<button className="cta" disabled={busy||count!==2} onClick={()=>update('/submit',{})}>Submit profile for review</button>}
-          {profile.synthetic&&profile.state==='submitted'&&<button className="subtle" disabled={busy} onClick={()=>run(async()=>{await api('profile/share-test',{consent:true});setNotice('Sample credit summary shared for 24 hours.')})}>Share synthetic credit summary for 24 hours</button>}
+
         </div>}
       </>}
     </main>

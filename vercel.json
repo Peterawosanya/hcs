@@ -1,1 +1,7 @@
-{"rewrites":[{"source":"/(.*)","destination":"/index.html"}]}
+{
+  "installCommand": "npm ci && npm --prefix backend ci --omit=dev",
+  "rewrites": [
+    {"source": "/api/:route*", "destination": "/api/heritage?route=:route*"},
+    {"source": "/(.*)", "destination": "/index.html"}
+  ]
+}

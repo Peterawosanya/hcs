@@ -8,7 +8,8 @@ import './style.css';
 
 import Platform from './Platform';
 const integrated=import.meta.env.MODE==='platform'||import.meta.env.HCS_PLATFORM===true;
-const path=location.pathname==='/admin'&&integrated?'/app':location.pathname;
+const onboarding=integrated&&location.pathname==='/signup'&&new URLSearchParams(location.search).get('step')==='identity';
+const path=integrated&&(location.pathname==='/admin'||onboarding)?'/app':location.pathname;
 const kind=path==='/signup'?'signup':path==='/recover'?'recover':'login';
 const title={signup:'Create your account',login:'Welcome back',recover:'Recover access'};
 const time=(date:string)=>new Date(date).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
@@ -27,7 +28,7 @@ export default function Portal(){
   useEffect(()=>{
     document.title=(path==='/app'?'Your account':title[kind])+' · Heritage';
     api<Health>('health').then(data=>{setHealth(data);if(path==='/app')return reload()})
-      .catch(()=>setError('Account server unavailable. Refresh to reconnect.'));
+      .catch(()=>setError('Account service unavailable. Please try again later.'));
     const check=()=>{if(path==='/app' && document.visibilityState==='visible')reload().catch(()=>setAccount(undefined))};
     const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload()};
     document.addEventListener('visibilitychange',check);
@@ -51,7 +52,7 @@ export default function Portal(){
       }else{
         if(fields.pin!==fields.confirm)throw Error('The entries do not match.');
         const result=await api<{reset?:boolean}>('auth/finish',{token:challenge.token,sms:fields.sms,mail:fields.mail,pin:fields.pin});
-        location.replace(result.reset?'/login?reset=1':'/app');
+        location.replace(result.reset?'/login?reset=1':integrated&&kind==='signup'?'/signup?step=identity':'/app');
       }
     });
   }
@@ -60,10 +61,11 @@ export default function Portal(){
   }
   const alert=error&&<p role="alert" className="notice">{error}</p>;
   const form=<form key={challenge?'confirm':'start'} onSubmit={submit}>
+    {integrated&&kind==='signup'&&<small>Step {challenge?2:1} of 3 · {challenge?'Confirm contacts':'Contact details'}</small>}
     <h1>{challenge?'Confirm your details':title[kind]}<em>.</em></h1>
     {location.search==='?reset=1'&&<p>Sign in with your new credentials.</p>}
     {challenge?<p>Codes expire in five minutes. {kind==='login'?'Confirm your phone number.':'Confirm your phone number and email.'}</p>:
-      <p>{kind==='login'?(integrated?'Use your email and password, then confirm the SMS code.':'Use your mobile number and six-digit PIN.'):kind==='signup'?'Verify your phone and email to create a Heritage profile.':'Confirm both contacts to reset access and revoke existing sessions and passkeys.'}</p>}
+      <p>{kind==='login'?(integrated?'Use your email and password, then confirm the SMS code.':'Use your mobile number and six-digit PIN.'):kind==='signup'?(integrated?'Confirm your phone and email, then complete BVN, NIN and face verification. Signing up does not check your credit.':'Verify your phone and email to create a Heritage profile.'):'Confirm both contacts to reset access and revoke existing sessions and passkeys.'}</p>}
     {health?.board&&<div className="testNote">{challenge?'Local test codes · No messages sent':'Use sample contacts and test credentials only.'}
       {challenge?.test&&<strong>SMS {challenge.test.sms} {challenge.test.mail&&' · Email '+challenge.test.mail}</strong>}</div>}
     <fieldset disabled={busy||!health}>
@@ -108,13 +110,13 @@ export default function Portal(){
     {account.role==='reviewer'&&<section><button className="alternate" onClick={()=>run(async()=>setAudit(await api('staff/audit')))}>View access log</button>
       {audit.map((a,i)=><div className="record" key={i}>{time(a.created)} · {a.account} · {a.event} {a.subject&&'· '+a.subject}</div>)}</section>}
   </>;
-  if(integrated&&account?.operations)return <Platform key={account.sid} account={account} security={profile} dark={dark} toggle={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}/>;
+  if(integrated&&account?.operations)return <Platform onboarding={onboarding} key={account.sid} account={account} security={profile} dark={dark} toggle={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}/>;
   return <div className="entry auth" data-dark={dark}>
     <div className="entryFrame">
       <header><HeritageLogo className="w-24"/>{health?.board&&<strong>{integrated?'Synthetic test':'Board test'}</strong>}<button aria-label="Toggle theme" onClick={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}>{dark?<Sun/>:<Moon/>}</button></header>
       <aside aria-hidden="true"><svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
         <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg></aside>
-      <main>{path==='/app'?profile||alert||<p>Checking session…</p>:health?form:alert||<p>Connecting…</p>}
+      <main>{path==='/app'?profile||alert||<p>Checking session…</p>:health?form:integrated&&error?<section><h1>{title[kind]}<em>.</em></h1>{alert}<p>{kind==='signup'?'Registration requires phone, email and identity verification. No credit report is requested.':'No details have been submitted.'}</p><button className="alternate" onClick={()=>location.reload()}>Reconnect</button>{kind==='login'&&<a className="swap" href="/signup">Create account</a>}</section>:alert||<p>Connecting…</p>}
         <footer><LockKeyhole/>{health?.board?'Local test environment · No live banking':'Heritage Credit Solutions'}</footer>
       </main>
     </div>

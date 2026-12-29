@@ -8,9 +8,12 @@ export async function migrate(db) {
 }
 
 export function postgres(connectionString, ca) {
-  if(!connectionString || /[?&](ssl[^=]*|uselibpqcompat)=/i.test(connectionString))
+  if(!connectionString)throw Error('Database connection not configured');
+  const url=new URL(connectionString);
+  if(['require','verify-full'].includes(url.searchParams.get('sslmode')))url.searchParams.delete('sslmode');
+  if(!['postgres:','postgresql:'].includes(url.protocol)||Array.from(url.searchParams.keys()).some(k=>/^(ssl|uselibpqcompat)/i.test(k)))
     throw Error('Supply DATABASE_URL without SSL overrides');
-  const pool=new pg.Pool({connectionString,ssl:{rejectUnauthorized:true,...(ca?{ca}:{})},
+  const pool=new pg.Pool({connectionString:url.href,ssl:{rejectUnauthorized:true,...(ca?{ca}:{})},
     max:8,connectionTimeoutMillis:5000,statement_timeout:10000});
   pool.on('error',()=>console.error('Database connection interrupted'));
   return {

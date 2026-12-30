@@ -1,0 +1,19 @@
+# Execution 10C | Private preview handoff for Azimi
+
+Work only on Peterawosanya/hcs branch dev/execution-09-11, Vercel petersanyas-projects/hcs branch-specific Preview and the isolated Heritage development Supabase project. Stop on ambiguous targeting. Leave Production, staging, DNS and public signup untouched. Never send provider requests or report credentials, connection strings, user records or tokens.
+
+## Database and secrets
+
+1. Confirm deployment protection, branch, project reference and database postgres. Inventory variable names and scopes only. Flag any owner credentials injected into deploys, including HERITAGE_DEVELOPMENT_POSTGRES_URL and the non-pooling variant. Resolve owner exposure with the operator before enabling onboarding. Do not copy owner credentials to runtime or change shared integration scopes here.
+2. Confirm migrations 001 through 003, ten RLS tables, no API-role grants and no existing hcs_runtime. With authorized owner access run backend/migrations/004-runtime.sql once on development. If the role exists, review it instead of rerunning. Use a private psql prompt (\password hcs_runtime) to set a unique vault-generated password. Keep migrations, staff provisioning and retention cleanup in separate operator jobs.
+3. Set HCS_RUNTIME_DATABASE_URL using the development pooler endpoint with username hcs_runtime.<project-ref>, URL-encoded password and database postgres. Use PG_CA if needed for certificate validation. Never disable verification. The application rejects owner URLs. Dedicated runtime configuration takes precedence over DATABASE_URL, POSTGRES_URL and the branch-only development fallback.
+4. Keep HCS_ENABLE_PLATFORM=no and HCS_ORIGIN=https://hcs-git-dev-execution-09-11-petersanyas-projects.vercel.app. Set a private HCS_READINESS_TOKEN using 32 random bytes encoded as lowercase hex. Check the vault and existing encrypted data before provisioning HCS_MASTER_KEY. For a fresh empty environment generate a separate 32-byte lowercase hex key once in the vault and securely back it up. Never replace an existing key. Use server-only secrets, never VITE_ or public prefixes.
+5. Inventory RESEND_API_KEY, HCS_FROM_EMAIL and BYTID_LIVE_KEY. Configure only from approved private storage on the protected branch. If unavailable, report missing names only. SMS requires an identified provider or compatible HTTPS relay with OTP_RELAY_URL and OTP_RELAY_TOKEN. The relay receives kind, phone and sms when Resend is configured. Keep delivery disabled.
+
+## Verify and stop
+
+Redeploy the protected branch preview only. From an authorized private client through deployment protection, GET /api/internal/readiness on HCS_ORIGIN with Authorization bearer HCS_READINESS_TOKEN. Do not put credentials in URLs or verbose logs. Expect HTTP 200 with database ready and onboarding false. An unauthenticated request reaching the app should get 404. A database validation failure gives 503. Ordinary /api/health must remain 503 while disabled. Remove the temporary token and redeploy after testing.
+
+Report the commit, branch, protection status, migration status, variable names still missing and probe outcomes only. On failure keep the gate closed and revert only the new preview settings if required. Do not drop tables or rotate encryption keys.
+
+The probe checks the server principal and schema. It does not test delivery, writes or individual user permissions. Fastify enforces customer and staff isolation because the runtime policies allow server-wide reads across operational accounts. Before activation test persistent synthetic signup, recovery, both identity checks, reviewer access and denial for ordinary users in an isolated hosted environment with fake delivery and identity adapters. Confirm no credit request at signup. Require separate review before any provider charges, real data or public release.

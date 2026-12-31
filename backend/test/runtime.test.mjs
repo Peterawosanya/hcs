@@ -4,6 +4,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {migrate} from '../db.mjs';
+import {vault} from '../security.mjs';
 import {makeApp} from '../api.mjs';
 import {runtimeUrl,checkRuntime,readiness} from '../runtime.mjs';
 import {gateway} from '../function.mjs';
@@ -29,7 +30,7 @@ test('scoped credential and private readiness cannot open public signup',async()
 });
 
 test('dedicated runtime handles signup, sessions and recovery without admin write access',async t=>{
-  const db=new PGlite();
+  let db=new PGlite();
   await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
   await migrate(db);
   const sql=await readFile(new URL('../migrations/004-runtime.sql',import.meta.url),'utf8');
@@ -60,12 +61,22 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
     return {id:requestId,reference:body.reference,status:'pending',url:'https://bytid.com/kyc/'+requestId+'#fake',
       environment:'live',expires_at:new Date(Date.now()+300000).toISOString()};
   };
-  const app=await makeApp({origin,db,secret:randomBytes(32).toString('hex'),operations:{provider},deliver:async d=>{codes=d}});
+  const secret=randomBytes(32).toString('hex');
+  const launch=()=>makeApp({origin,db,secret,operations:{provider},deliver:async d=>{codes=d}});
+  let app=await launch();
+  const restart=async()=>{
+    await app.close();
+    const snapshot=await db.dumpDataDir('none');
+    await db.close();
+    db=new PGlite({loadDataDir:snapshot});
+    await db.exec('SET ROLE hcs_runtime');
+    await checkRuntime(db);
+    app=await launch();
+  };
   t.after(async()=>{await app.close();await db.close()});
   let cookie='';
   const call=(path,payload)=>app.inject({url:'/api/'+path,method:payload?'POST':'GET',headers:{cookie,origin},payload});
-  const auth=async (kind,n=1)=>{
-    const pin='synthetic-passphrase';
+  const auth=async (kind,n=1,pin='synthetic-passphrase')=>{
     const start=await call('auth/start',{kind,pin,email:'example'+n+'@example.test',phone:'0800000000'+n});
     assert.equal(start.statusCode,200,start.body);
     const response=await call('auth/finish',{...codes,pin,token:start.json().token});
@@ -76,9 +87,17 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
   assert.equal((await readiness(probe,settings,connect)).status,503);
   assert.equal((await call('profile',{name:'Test Profile'})).statusCode,200);
   assert.equal((await call('staff/customers')).statusCode,403);
-  await auth('recover');
+  await restart();
+  assert.equal((await call('profile')).json().name,'Test Profile');
+  const {rows:[stored]}=await db.query('SELECT id,contact,pin_hash,details FROM hcs_users JOIN hcs_profiles ON owner=id');
+  assert.doesNotMatch(JSON.stringify(stored),/example.test|Test Profile|synthetic-passphrase/);
+  assert.equal(vault(secret).open(stored.contact,stored.id).email,'example1@example.test');
+  assert.throws(()=>vault(randomBytes(32).toString('hex')).open(stored.details,stored.id));
+  await auth('recover',1,'replacement-passphrase');
   assert.equal((await call('account')).statusCode,401);
-  await auth('login');
+  assert.equal((await call('auth/start',{kind:'login',email:'example1@example.test',pin:'synthetic-passphrase'})).statusCode,401);
+  cookie='';
+  await auth('login',1,'replacement-passphrase');
   assert.equal((await call('profile')).json().name,'Test Profile');
   for(const method of ['bvn','nin']){
     for(const action of ['start','refresh']){
@@ -87,6 +106,7 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
     }
   }
   assert.equal((await call('profile/submit',{})).statusCode,200);
+  await restart();
   const customer=cookie;
   cookie='';
   await auth('signup',2);

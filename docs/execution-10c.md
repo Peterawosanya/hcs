@@ -12,7 +12,15 @@ Work only on Peterawosanya/hcs branch dev/execution-09-11, Vercel petersanyas-pr
 
 ## Verify and stop
 
-Redeploy the protected branch preview only. From an authorized private client through deployment protection, GET /api/internal/readiness on HCS_ORIGIN with Authorization bearer HCS_READINESS_TOKEN. Do not put credentials in URLs or verbose logs. Expect HTTP 200 with database ready and onboarding false. An unauthenticated request reaching the app should get 404. A database validation failure gives 503. Ordinary /api/health must remain 503 while disabled. Remove the temporary token and redeploy after testing.
+Redeploy the protected branch preview only. From an authorized private client through deployment protection, GET /api/internal/readiness on HCS_ORIGIN with Authorization bearer HCS_READINESS_TOKEN. Do not put credentials in URLs or verbose logs. Expect HTTP 200 with database ready and onboarding false. An unauthenticated request reaching the app should get 404. A database validation failure gives 503. Ordinary /api/health must remain 503 while disabled. Keep the token only for the following optional test.
+
+### Temporary synthetic onboarding test
+
+Only on the isolated empty development database, after readiness succeeds, set HCS_ALLOW_SYNTHETIC_TEST=yes for this protected branch and redeploy. Keep HCS_ENABLE_PLATFORM=no. No master key or delivery credentials are required for this test. Send an empty POST to /api/internal/onboarding-test with the same bearer token and Origin equal to HCS_ORIGIN. Expect HTTP 200 with synthetic passed, rolledBack true and onboarding false. A 404 indicates a closed gate. A 503 can indicate existing users or credit reviews, failed permissions or a failed test. Stop and investigate without clearing existing data.
+
+The function injects synthetic Fastify requests inside a single database transaction. It tests signup, recovery, old session invalidation, login, staff denial, simulated BVN and NIN checks, submission and absence of credit reviews. It always requests rollback and checks for remaining users. Audit sequence values can advance. This does not demonstrate persistence across commits, browser behavior, actual delivery or hosted staff approval.
+
+Remove HCS_ALLOW_SYNTHETIC_TEST and the temporary token, redeploy and confirm both internal routes return 404 from the application.
 
 Report the commit, branch, protection status, migration status, variable names still missing and probe outcomes only. On failure keep the gate closed and revert only the new preview settings if required. Do not drop tables or rotate encryption keys.
 

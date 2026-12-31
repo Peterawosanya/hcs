@@ -49,14 +49,22 @@ export async function readiness(request,env,connect=connectRuntime){
   const auth=Buffer.from(request.headers.get('authorization')||'');
   const expected=Buffer.from('Bearer '+env.HCS_READINESS_TOKEN);
   const url=new URL(request.url);
-  if(!preview(env)||env.HCS_ENABLE_PLATFORM!=='no'||request.method!=='GET'||
+  const test=url.pathname==='/api/internal/onboarding-test'||(url.pathname==='/api/heritage'&&url.searchParams.get('route')==='internal/onboarding-test');
+  if(!preview(env)||env.HCS_ENABLE_PLATFORM!=='no'||request.method!==(test?'POST':'GET')||
+    (test&&(env.HCS_ALLOW_SYNTHETIC_TEST!=='yes'||request.headers.get('origin')!==env.HCS_ORIGIN))||
     url.protocol!=='https:'||env.HCS_ORIGIN!==url.origin||
     !/^[a-f0-9]{64}$/.test(env.HCS_READINESS_TOKEN||'')||
     auth.length!==expected.length||!timingSafeEqual(auth,expected))
     return Response.json({error:'Not found'},{status:404,headers});
   try{
     const db=await connect(env);
-    await db.close();
+    try{
+      if(test){
+        const {smoke}=await import('./preview-smoke.mjs');
+        await smoke(db,env.HCS_ORIGIN);
+        return Response.json({synthetic:'passed',rolledBack:true,onboarding:false},{headers});
+      }
+    }finally{await db.close()}
     return Response.json({database:'ready',onboarding:false},{headers});
-  }catch{return Response.json({database:'unavailable',onboarding:false},{status:503,headers})}
+  }catch{return Response.json(test?{synthetic:'failed',onboarding:false}:{database:'unavailable',onboarding:false},{status:503,headers})}
 }

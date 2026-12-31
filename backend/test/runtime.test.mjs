@@ -44,6 +44,14 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
     await assert.rejects(db.query(query),/permission denied/);
   }
   const origin=env.HCS_ORIGIN;
+  const probe=new Request(origin+'/api/internal/onboarding-test',{method:'POST',
+    headers:{origin,authorization:'Bearer '+env.HCS_READINESS_TOKEN}});
+  assert.equal((await gateway(env)(probe)).status,404);
+  const settings={...env,HCS_ALLOW_SYNTHETIC_TEST:'yes'};
+  const connect=async()=>({query:sql=>db.query(sql),transaction:fn=>db.transaction(fn),close:async()=>{}});
+  const result=await readiness(probe,settings,connect);
+  assert.deepEqual(await result.json(),{synthetic:'passed',rolledBack:true,onboarding:false});
+  assert.equal((await db.query('SELECT 1 FROM hcs_audit')).rows.length,0);
   let codes;
   const provider=async(id,body,row)=>{
     if(id)return {id,reference:row.reference,environment:'live',status:'completed',outcome:'verified',
@@ -65,6 +73,7 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
     if(kind!=='recover')cookie=response.headers['set-cookie'].split(';')[0];
   };
   await auth('signup');
+  assert.equal((await readiness(probe,settings,connect)).status,503);
   assert.equal((await call('profile',{name:'Test Profile'})).statusCode,200);
   assert.equal((await call('staff/customers')).statusCode,403);
   await auth('recover');

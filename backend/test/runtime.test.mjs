@@ -14,10 +14,15 @@ const env={VERCEL_ENV:'preview',VERCEL_GIT_COMMIT_REF:'dev/execution-09-11',HCS_
 test('scoped credential and private readiness cannot open public signup',async()=>{
   const scoped='postgresql://hcs_runtime.project:fixture@pool.example.test/postgres?sslmode=require';
   const settings={...env,HERITAGE_DEVELOPMENT_POSTGRES_URL:scoped};
-  assert.equal(runtimeUrl(settings),scoped);
+  assert.throws(()=>runtimeUrl(settings));
+  const dedicated={...env,HCS_RUNTIME_DATABASE_URL:scoped,HCS_ENABLE_PLATFORM:'yes',HCS_MASTER_KEY:randomBytes(32).toString('hex')};
+  assert.equal(runtimeUrl(dedicated),scoped);
+  assert.throws(()=>runtimeUrl({...dedicated,HCS_MASTER_KEY:env.HCS_READINESS_TOKEN}));
+  for(const key of ['HERITAGE_DEVELOPMENT_POSTGRES_URL','SUPABASE_SERVICE_ROLE_KEY','POSTGRES_PASSWORD','DATABASE_URL','SUPABASE_SECRET_KEY'])
+    assert.throws(()=>runtimeUrl({...dedicated,[key]:'fixture'}));
   assert.throws(()=>runtimeUrl({...settings,VERCEL_ENV:'production'}));
   assert.throws(()=>runtimeUrl({...settings,HCS_RUNTIME_DATABASE_URL:scoped.replace('hcs_runtime','postgres')}));
-  assert.throws(()=>runtimeUrl({...settings,DATABASE_URL:scoped+'&user=postgres'}));
+  assert.throws(()=>runtimeUrl({...settings,HCS_RUNTIME_DATABASE_URL:scoped+'&user=postgres'}));
   const url=env.HCS_ORIGIN+'/api/internal/readiness';
   const request=new Request(url,{headers:{authorization:'Bearer '+env.HCS_READINESS_TOKEN}});
   const connect=async()=>({close:async()=>{}});
@@ -99,22 +104,43 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
   cookie='';
   await auth('login',1,'replacement-passphrase');
   assert.equal((await call('profile')).json().name,'Test Profile');
-  for(const method of ['bvn','nin']){
-    for(const action of ['start','refresh']){
-      const response=await call('profile/check',{method,action,consent:true});
-      assert.equal(response.statusCode,200,response.body);
+  const submit=async()=>{
+    for(const method of ['bvn','nin']){
+      for(const action of ['start','refresh']){
+        const response=await call('profile/check',{method,action,consent:true});
+        assert.equal(response.statusCode,200,response.body);
+      }
     }
-  }
-  assert.equal((await call('profile/submit',{})).statusCode,200);
-  await restart();
+    assert.equal((await call('profile/submit',{})).statusCode,200);
+  };
+  await submit();
   const customer=cookie;
+  cookie='';
+  await auth('signup',3);
+  assert.equal((await call('profile')).json().name,'');
+  assert.equal((await call('profile',{name:'Second Profile'})).statusCode,200);
+  await submit();
+  const second=cookie;
+  await restart();
   cookie='';
   await auth('signup',2);
   await db.exec("RESET ROLE; UPDATE hcs_users SET role='reviewer' WHERE id NOT IN (SELECT owner FROM hcs_profiles); SET ROLE hcs_runtime");
   const list=(await call('staff/customers')).json();
-  assert.equal(list.length,1,JSON.stringify(list));
-  assert.equal(list[0].name,'Test Profile');
-  assert.equal((await call('staff/decision',{owner:list[0].owner,state:'approved'})).statusCode,200);
+  assert.equal(list.length,2,JSON.stringify(list));
+  const first=list.find(row=>row.name==='Test Profile');
+  const other=list.find(row=>row.name==='Second Profile');
+  const decision={owner:other.owner,state:'declined',reason:'Details differ'};
+  const reviewer=cookie;
+  cookie=customer;
+  assert.equal((await call('staff/decision',decision)).statusCode,403);
+  cookie=reviewer;
+  assert.equal((await call('staff/decision',{owner:first.owner,state:'approved'})).statusCode,200);
+  assert.equal((await call('staff/decision',decision)).statusCode,200);
+  assert.equal((await call('staff/decision',decision)).statusCode,409);
+  cookie=second;
+  const rejected=(await call('profile')).json();
+  assert.equal(rejected.state,'declined');
+  assert.equal(rejected.reason,'Details differ');
   cookie=customer;
   assert.equal((await call('profile')).json().state,'approved');
   assert.equal((await db.query('SELECT * FROM hcs_credit_reviews')).rows.length,0);

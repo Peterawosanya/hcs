@@ -4,8 +4,15 @@ import {timingSafeEqual} from 'node:crypto';
 const preview=env=>env.VERCEL_ENV==='preview'&&env.VERCEL_GIT_COMMIT_REF==='dev/execution-09-11';
 
 export function runtimeUrl(env){
-  const value=env.HCS_RUNTIME_DATABASE_URL||env.DATABASE_URL||env.POSTGRES_URL||
-    (preview(env)&&env.HERITAGE_DEVELOPMENT_POSTGRES_URL);
+  const hosted=!!(env.VERCEL_ENV||env.VERCEL);
+  if(hosted&&env.HCS_ENABLE_PLATFORM==='yes'){
+    const privileged=/(?:^|_)(?:POSTGRES_(?:URL(?:_NON_POOLING|_NO_SSL)?|PRISMA_URL|PASSWORD)|DATABASE_URL|SERVICE_ROLE_KEY|SUPABASE_SECRET_KEY)$/;
+    if(Object.keys(env).some(k=>k!=='HCS_RUNTIME_DATABASE_URL'&&env[k]&&privileged.test(k)))
+      throw Error('Isolate runtime credentials before enabling onboarding');
+    if([env.HCS_READINESS_TOKEN,env.BYTID_LIVE_KEY,env.RESEND_API_KEY,env.TERMII_API_KEY,env.OTP_RELAY_TOKEN]
+      .some(key=>key&&key===env.HCS_MASTER_KEY))throw Error('Dedicated master key required');
+  }
+  const value=env.HCS_RUNTIME_DATABASE_URL||(!hosted&&(env.DATABASE_URL||env.POSTGRES_URL));
   let url;
   try{url=new URL(value)}catch{throw Error('Missing or invalid runtime database URL')}
   if(!/^hcs_runtime(?:\.[a-z0-9]+)?$/.test(url.username)||!url.password||

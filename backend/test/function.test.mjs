@@ -12,6 +12,11 @@ test('Vercel adapter, fail closed, same-origin OTP session and no credit at sign
   const get=path=>new Request(origin+'/api/'+path);
   assert.equal((await gateway({})(get('health'))).status,503);
   assert.equal((await gateway({...env,VERCEL_GIT_COMMIT_REF:'staging'})(get('health'))).status,503);
+  const closed=gateway({...env,HCS_ENABLE_PLATFORM:'no'});
+  const health=await closed(get('heritage?route=health'));
+  assert.equal(health.status,503);
+  assert.equal((await health.json()).code,'PLATFORM_CLOSED');
+  assert.equal((await closed(new Request(origin+'/api/auth/start',{method:'POST'}))).status,503);
   const db=new PGlite();
   await migrate(db);
   let codes;

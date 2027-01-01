@@ -13,6 +13,8 @@ export function gateway(env,build=createService){
     if(!url.pathname.startsWith('/api/')||!route||!/^[a-z-]+(?:\/[a-z-]+)*$/.test(route))return unavailable(404);
     if(!['GET','POST'].includes(request.method))return unavailable(405);
     if(route==='internal/readiness'||route==='internal/onboarding-test')return readiness(request,env);
+    if(route==='health'&&request.method==='GET'&&env.HCS_ENABLE_PLATFORM==='no')
+      return Response.json({error:'Registration is closed.',code:'PLATFORM_CLOSED'},{status:503,headers:{'cache-control':'no-store'}});
     if(env.VERCEL_GIT_COMMIT_REF==='staging'||env.HCS_ENABLE_PLATFORM!=='yes'||!env.BYTID_LIVE_KEY||
       env.HCS_ORIGIN!==url.origin)return unavailable();
     const headers=Object.fromEntries(['cookie','origin','content-type','user-agent'].flatMap(k=>

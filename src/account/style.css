@@ -14,3 +14,9 @@
 .auth .swap a{color:var(--link);font-weight:bold}
 .auth fieldset:disabled{opacity:.7}
 @media(min-width:850px){.auth .entryFrame{grid-template-rows:80px auto}.auth aside svg{top:-42%}}
+.entry .intro>small{font-size:12px;color:var(--link);letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+.entry .intro>p{font-size:16px;line-height:1.55;margin:14px 0 24px}
+.entry .intro a.alternate{display:flex;align-items:center}
+.entry .introNote{display:flex;gap:10px;border-top:1px solid var(--line);padding-top:18px;margin-top:26px;color:var(--link)}
+.entry .introNote svg{flex-shrink:0}
+.entry .introNote p{margin:0;font-size:13px;line-height:1.55}

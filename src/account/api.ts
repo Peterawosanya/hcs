@@ -8,6 +8,9 @@ export type Account = {
 };
 export type Challenge = {token:string;test?:{mail:string;sms:string}};
 export type Health = {board:boolean;sandbox:boolean};
+export class AccountError extends Error {
+  constructor(message:string,readonly status:number,readonly code?:string){super(message)}
+}
 export async function api<T>(route:string,body?:object):Promise<T>{
   const response=await fetch('/api/'+route,{
     method:body?'POST':'GET',credentials:'same-origin',cache:'no-store',
@@ -18,7 +21,7 @@ export async function api<T>(route:string,body?:object):Promise<T>{
   const result=await response.json();
   if(!response.ok){
     if(response.status===401 && (['/app','/admin'].includes(location.pathname)||(location.pathname==='/signup'&&route==='account')) && !route.startsWith('passkeys'))location.replace('/login');
-    throw Error(result.error||'Unable to complete request.');
+    throw new AccountError(result.error||'Unable to complete request.',response.status,result.code);
   }
   return result;
 }

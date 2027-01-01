@@ -1,7 +1,7 @@
 import {useEffect,useState,type FormEvent} from 'react';
 import {ArrowRight,Fingerprint,LockKeyhole,Moon,Sun,ShieldCheck,Smartphone} from 'lucide-react';
 import {HeritageLogo} from '@/components/HeritageLogo';
-import {api,passkey,type Account,type Challenge,type Health} from './api';
+import {AccountError,api,passkey,type Account,type Challenge,type Health} from './api';
 import '../index.css';
 import '../pages/customer/access.css';
 import './style.css';
@@ -15,6 +15,8 @@ const title={signup:'Create your account',login:'Welcome back',recover:'Recover 
 const time=(date:string)=>new Date(date).toLocaleString('en-GB',{dateStyle:'medium',timeStyle:'short'});
 
 export default function Portal(){
+  const home=integrated&&path==='/';
+  const [closed,setClosed]=useState(false);
   const [health,setHealth]=useState<Health>();
   const [account,setAccount]=useState<Account>();
   const [dark,toggle]=useState(()=>localStorage.getItem('heritage-theme')==='dark');
@@ -26,15 +28,27 @@ export default function Portal(){
   const [audit,setAudit]=useState<{account:string;event:string;created:string;subject?:string}[]>([]);
   const reload=async()=>setAccount(await api<Account>('account'));
   useEffect(()=>{
-    document.title=(path==='/app'?'Your account':title[kind])+' · Heritage';
-    api<Health>('health').then(data=>{setHealth(data);if(path==='/app')return reload()})
-      .catch(()=>setError('Account service unavailable. Please try again later.'));
+    document.title=(home?'Welcome':path==='/app'?'Your account':title[kind])+' · Heritage';
+    api<Health>('health').then(async data=>{
+      if(home){
+        try{
+          await api<Account>('account');
+          location.replace('/app');
+          return;
+        }catch(e){if(!(e instanceof AccountError&&e.status===401))throw e}
+      }
+      setHealth(data);
+      if(path==='/app')await reload();
+    }).catch(e=>{
+      if(e instanceof AccountError&&e.code==='PLATFORM_CLOSED')setClosed(true);
+      else setError('Account service unavailable. Please try again later.');
+    });
     const check=()=>{if(path==='/app' && document.visibilityState==='visible')reload().catch(()=>setAccount(undefined))};
     const restore=(event:PageTransitionEvent)=>{if(event.persisted)location.reload()};
     document.addEventListener('visibilitychange',check);
     window.addEventListener('pageshow',restore);
     return ()=>{document.removeEventListener('visibilitychange',check);window.removeEventListener('pageshow',restore)};
-  },[]);
+  },[home]);
   async function run(fn:()=>Promise<unknown>){
     if(busy)return;
     setError('');setBusy(true);
@@ -60,6 +74,16 @@ export default function Portal(){
     await api('account/revoke',{kind,id});await reload();
   }
   const alert=error&&<p role="alert" className="notice">{error}</p>;
+  const welcome=<section className="intro">
+    <small>Personal accounts</small>
+    <h1>Welcome to Heritage<em>.</em></h1>
+    {closed?<><p role="status">Registration and sign-in are currently closed. Please check back later.</p>
+      <button className="alternate" onClick={()=>location.reload()}>Check availability</button></>:
+      <><p>Create your profile, verify your identity and follow your application through review.</p>
+      <a className="forward" href="/signup">Create a profile <ArrowRight size={18}/></a>
+      <a className="alternate" href="/login">Sign in</a></>}
+    <div className="introNote"><ShieldCheck size={20}/><p>Signing up won’t trigger a credit check. Transfers and deposits are unavailable.</p></div>
+  </section>;
   const form=<form key={challenge?'confirm':'start'} onSubmit={submit}>
     {integrated&&kind==='signup'&&<small>Step {challenge?2:1} of 3 · {challenge?'Confirm contacts':'Contact details'}</small>}
     <h1>{challenge?'Confirm your details':title[kind]}<em>.</em></h1>
@@ -116,7 +140,7 @@ export default function Portal(){
       <header><HeritageLogo className="w-24"/>{health?.board&&<strong>{integrated?'Synthetic test':'Board test'}</strong>}<button aria-label="Toggle theme" onClick={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}>{dark?<Sun/>:<Moon/>}</button></header>
       <aside aria-hidden="true"><svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
         <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg></aside>
-      <main>{path==='/app'?profile||alert||<p>Checking session…</p>:health?form:integrated&&error?<section><h1>{title[kind]}<em>.</em></h1>{alert}<p>{kind==='signup'?'Registration requires phone, email and identity verification. No credit report is requested.':'No details have been submitted.'}</p><button className="alternate" onClick={()=>location.reload()}>Reconnect</button>{kind==='login'&&<a className="swap" href="/signup">Create account</a>}</section>:alert||<p>Connecting…</p>}
+      <main>{closed?welcome:!health?(error?<section><h1>Unable to connect<em>.</em></h1>{alert}<button className="alternate" onClick={()=>location.reload()}>Try again</button></section>:<p role="status">Connecting…</p>):home?welcome:path==='/app'?profile||alert||<p>Checking session…</p>:form}
         <footer><LockKeyhole/>{health?.board?'Local test environment · No live banking':'Heritage Credit Solutions'}</footer>
       </main>
     </div>

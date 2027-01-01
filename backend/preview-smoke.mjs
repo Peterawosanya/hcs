@@ -51,11 +51,18 @@ async function exercise(db,origin){
     assert.equal((await call('profile')).json().state,'submitted');
     stage='credit_empty';
     assert.equal((await db.query('SELECT 1 FROM hcs_credit_reviews LIMIT 1')).rows.length,0);
-  }catch(error){console.warn('HCS 10D synthetic stage failed:',stage,'code='+safeCode(error),'status='+(Number.isInteger(error?.actual)&&error.actual>=100&&error.actual<=599?error.actual:'unknown'));throw error}
+  }catch(error){console.warn('HCS 10D synthetic stage failed:',stage,'code='+safeCode(error),'status='+(Number.isInteger(error?.actual)&&error.actual>=100&&error.actual<=599?error.actual:'unknown'),safeDetails(error));throw error}
   finally{if(app)await app.close()}
 }
 
-const safeCode=error=>/^[0-9A-Z]{5}$/.test(error?.code||'')||['ERR_ASSERTION','ERR_MODULE_NOT_FOUND','ERR_INVALID_ARG_TYPE'].includes(error?.code)?error.code:'OTHER';
+const safeCode=error=>/^(?:[0-9A-Z]{5}|FST_ERR_[A-Z_]+|AVV_ERR_[A-Z_]+)$/.test(error?.code||'')||['ERR_ASSERTION','ERR_MODULE_NOT_FOUND','ERR_INVALID_ARG_TYPE','ERR_REQUIRE_ESM'].includes(error?.code)?error.code:'OTHER';
+const safeDetails=error=>{
+ const m=String(error?.message||'');
+ const kind=['TypeError','ReferenceError','Error','AssertionError','FastifyError','SyntaxError'].includes(error?.name)?error.name:'OTHER';
+ const category=/cannot read properties of (undefined|null)/i.test(m)?'NULL_PROPERTY':/is not a function/i.test(m)?'NOT_FUNCTION':/require is not defined/i.test(m)?'REQUIRE_UNDEFINED':/cannot find (module|package)|module not found/i.test(m)?'MISSING_MODULE':/timed? ?out/i.test(m)?'TIMEOUT':/already.*(listen|start|boot)/i.test(m)?'ALREADY_STARTED':/payload/i.test(m)?'PAYLOAD':/permission denied/i.test(m)?'PERMISSION':'OTHER';
+ const frame=(String(error?.stack||'').split('\n').slice(1,6).map(x=>x.match(/(?:node_modules\/(?:@[-\w]+\/)?[-\w]+(?:\/[-\w.]+){0,5}|(?:api|preview-smoke|db|runtime)\.mjs|node:internal[-\w.:/]+):\d+:\d+/)?.[0]||'OTHER')).join('|');
+ return 'kind='+kind+' category='+category+' frames='+frame;
+};
 export async function smoke(pool,origin){
   let stage='transaction_begin';
   const rollback=new Error('Synthetic run finished');

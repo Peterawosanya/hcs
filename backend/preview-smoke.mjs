@@ -61,7 +61,9 @@ const safeDetails=error=>{
  const kind=['TypeError','ReferenceError','Error','AssertionError','FastifyError','SyntaxError'].includes(error?.name)?error.name:'OTHER';
  const category=/cannot read properties of (undefined|null)/i.test(m)?'NULL_PROPERTY':/is not a function/i.test(m)?'NOT_FUNCTION':/require is not defined/i.test(m)?'REQUIRE_UNDEFINED':/cannot find (module|package)|module not found/i.test(m)?'MISSING_MODULE':/timed? ?out/i.test(m)?'TIMEOUT':/already.*(listen|start|boot)/i.test(m)?'ALREADY_STARTED':/payload/i.test(m)?'PAYLOAD':/permission denied/i.test(m)?'PERMISSION':'OTHER';
  const frame=(String(error?.stack||'').split('\n').slice(1,6).map(x=>x.match(/(?:node_modules\/(?:@[-\w]+\/)?[-\w]+(?:\/[-\w.]+){0,5}|(?:api|preview-smoke|db|runtime)\.mjs|node:internal[-\w.:/]+):\d+:\d+/)?.[0]||'OTHER')).join('|');
- return 'kind='+kind+' category='+category+' frames='+frame;
+ const knownModules=['set-cookie-parser','light-my-request','cookie','fastify','@fastify/cookie','@simplewebauthn/server','@fastify/rate-limit','pino','avvio','pg'];
+ const modules=knownModules.filter(name=>m.includes('/node_modules/'+name+'/')||m.includes('node_modules\\\\'+name+'\\\\'));
+ return 'kind='+kind+' category='+category+' node='+process.versions.node+' requireModule='+Boolean(process.features?.require_module)+' modules='+modules.join(',')+' frames='+frame;
 };
 export async function smoke(pool,origin){
   let stage='transaction_begin';

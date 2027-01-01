@@ -66,22 +66,5 @@ export async function readiness(request,env,connect=connectRuntime){
       }
     }finally{await db.close()}
     return Response.json({database:'ready',onboarding:false},{headers});
-  }catch(error){
-    // Temporary private-preview diagnostics: report only bounded error classifications, never connection strings, SQL, or messages.
-    const known=new Set(['28P01','28000','3D000','42501','42P01','42703','53300','57P03','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','ERR_TLS_CERT_ALTNAME_INVALID']);
-    const code=known.has(error?.code)?error.code:error?.message==='Missing or invalid runtime database URL'?'INVALID_RUNTIME_URL':error?.message==='A dedicated runtime database credential is required'?'INVALID_RUNTIME_ROLE_URL':error?.message==='Supply DATABASE_URL without SSL overrides'?'INVALID_SSL_OPTIONS':error?.message==='Runtime database role or schema failed validation'?'ROLE_SCHEMA_VALIDATION_FAILED':error?.message==='Connection terminated due to connection timeout'?'CONNECTION_TIMEOUT':'UNCLASSIFIED';
-    let target='UNPARSEABLE';
-    try{
-      const u=new URL(env.HCS_RUNTIME_DATABASE_URL);
-      const user=decodeURIComponent(u.username),password=decodeURIComponent(u.password);
-      target='hostMatch='+String(u.hostname===env.HERITAGE_DEVELOPMENT_POSTGRES_POOLER_HOST)+
-        '; portMatch='+String(u.port==='6543')+'; databaseMatch='+String(u.pathname==='/postgres')+
-        '; userMatch='+String(user==='hcs_runtime.'+env.HERITAGE_DEVELOPMENT_SUPABASE_PROJECT_REF)+
-        '; passwordPresent='+String(Boolean(password))+
-        '; passwordPlaceholder='+String(/YOUR.DATABASE.PASSWORD|YOUR.PASSWORD|\[.*password.*\]/i.test(password));
-    }catch{}
-    const category=typeof error?.message==='string'&&/tenant or user not found/i.test(error.message)?'TENANT_OR_USER_NOT_FOUND':typeof error?.message==='string'&&/database .* does not exist/i.test(error.message)?'DATABASE_NOT_FOUND':typeof error?.message==='string'&&/authentication credentials are invalid/i.test(error.message)?'INVALID_AUTH_CREDENTIALS':'OTHER';
-    console.warn('HCS 10D private readiness failed:',code,category,target);
-    return Response.json(test?{synthetic:'failed',onboarding:false}:{database:'unavailable',onboarding:false},{status:503,headers});
-  }
+  }catch{return Response.json(test?{synthetic:'failed',onboarding:false}:{database:'unavailable',onboarding:false},{status:503,headers})}
 }

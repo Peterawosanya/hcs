@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomBytes,randomUUID} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {migrate} from '../db.mjs';
 import {vault} from '../security.mjs';
@@ -17,6 +19,11 @@ test('scoped credential and private readiness cannot open public signup',async()
   assert.throws(()=>runtimeUrl(settings));
   const dedicated={...env,HCS_RUNTIME_DATABASE_URL:scoped,HCS_ENABLE_PLATFORM:'yes',HCS_MASTER_KEY:randomBytes(32).toString('hex')};
   assert.equal(runtimeUrl(dedicated),scoped);
+  assert.throws(()=>runtimeUrl({DATABASE_URL:scoped}));
+  const standalone={...dedicated,VERCEL_ENV:undefined};
+  assert.equal(runtimeUrl(standalone),scoped);
+  for(const name of ['PGPASSWORD','MIGRATION_DATABASE_URL','HERITAGE_DEVELOPMENT_SUPABASE_SERVICE_ROLE_KEY'])
+    assert.throws(()=>runtimeUrl({...standalone,[name]:'fixture'}));
   assert.throws(()=>runtimeUrl({...dedicated,HCS_MASTER_KEY:env.HCS_READINESS_TOKEN}));
   for(const key of ['HERITAGE_DEVELOPMENT_POSTGRES_URL','SUPABASE_SERVICE_ROLE_KEY','POSTGRES_PASSWORD','DATABASE_URL','SUPABASE_SECRET_KEY'])
     assert.throws(()=>runtimeUrl({...dedicated,[key]:'fixture'}));
@@ -35,7 +42,16 @@ test('scoped credential and private readiness cannot open public signup',async()
 });
 
 test('dedicated runtime handles signup, sessions and recovery without admin write access',async t=>{
-  let db=new PGlite();
+  const directory=await mkdtemp(join(tmpdir(),'hcs-isolated-'));
+  const data=join(directory,'db');
+  let db=new PGlite(data);
+  let app;
+  t.after(async()=>{
+    try{await app?.close()}finally{
+      if(!db.closed)await db.close();
+      await rm(directory,{recursive:true,force:true,maxRetries:3});
+    }
+  });
   await db.exec('CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role BYPASSRLS;');
   await migrate(db);
   const sql=await readFile(new URL('../migrations/004-runtime.sql',import.meta.url),'utf8');
@@ -68,17 +84,16 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
   };
   const secret=randomBytes(32).toString('hex');
   const launch=()=>makeApp({origin,db,secret,operations:{provider},deliver:async d=>{codes=d}});
-  let app=await launch();
-  const restart=async()=>{
+  app=await launch();
+  const restart=async(restore=false)=>{
     await app.close();
-    const snapshot=await db.dumpDataDir('none');
+    const snapshot=restore?await db.dumpDataDir('none'):null;
     await db.close();
-    db=new PGlite({loadDataDir:snapshot});
+    db=snapshot?new PGlite(join(directory,'restored'),{loadDataDir:snapshot}):new PGlite(data);
     await db.exec('SET ROLE hcs_runtime');
     await checkRuntime(db);
     app=await launch();
   };
-  t.after(async()=>{await app.close();await db.close()});
   let cookie='';
   const call=(path,payload)=>app.inject({url:'/api/'+path,method:payload?'POST':'GET',headers:{cookie,origin},payload});
   const auth=async (kind,n=1,pin='synthetic-passphrase')=>{
@@ -121,7 +136,7 @@ test('dedicated runtime handles signup, sessions and recovery without admin writ
   assert.equal((await call('profile',{name:'Second Profile'})).statusCode,200);
   await submit();
   const second=cookie;
-  await restart();
+  await restart(true);
   cookie='';
   await auth('signup',2);
   await db.exec("RESET ROLE; UPDATE hcs_users SET role='reviewer' WHERE id NOT IN (SELECT owner FROM hcs_profiles); SET ROLE hcs_runtime");

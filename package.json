@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "package:customer": "npm run build:platform && node backend/package-customer.mjs",
     "build:platform": "vite build --config auth.config.ts --mode platform --outDir platform.local",
     "walkthrough": "npm run build:platform && node backend/walkthrough.mjs",
     "bytid:onboarding": "vite build --mode onboarding --outDir onboarding.local && node --env-file=.env.bytid.local server/onboarding.mjs",

@@ -66,5 +66,11 @@ export async function readiness(request,env,connect=connectRuntime){
       }
     }finally{await db.close()}
     return Response.json({database:'ready',onboarding:false},{headers});
-  }catch{return Response.json(test?{synthetic:'failed',onboarding:false}:{database:'unavailable',onboarding:false},{status:503,headers})}
+  }catch(error){
+    // Temporary private-preview diagnostics: report only bounded error classifications, never connection strings, SQL, or messages.
+    const known=new Set(['28P01','28000','3D000','42501','42P01','42703','53300','57P03','ECONNREFUSED','ECONNRESET','ETIMEDOUT','ENOTFOUND','EAI_AGAIN','CERT_HAS_EXPIRED','UNABLE_TO_VERIFY_LEAF_SIGNATURE','UNABLE_TO_GET_ISSUER_CERT_LOCALLY','SELF_SIGNED_CERT_IN_CHAIN','DEPTH_ZERO_SELF_SIGNED_CERT','ERR_TLS_CERT_ALTNAME_INVALID']);
+    const code=known.has(error?.code)?error.code:error?.message==='Missing or invalid runtime database URL'?'INVALID_RUNTIME_URL':error?.message==='A dedicated runtime database credential is required'?'INVALID_RUNTIME_ROLE_URL':error?.message==='Supply DATABASE_URL without SSL overrides'?'INVALID_SSL_OPTIONS':error?.message==='Runtime database role or schema failed validation'?'ROLE_SCHEMA_VALIDATION_FAILED':error?.message==='Connection terminated due to connection timeout'?'CONNECTION_TIMEOUT':'UNCLASSIFIED';
+    console.warn('HCS 10D private readiness failed:',code);
+    return Response.json(test?{synthetic:'failed',onboarding:false}:{database:'unavailable',onboarding:false},{status:503,headers});
+  }
 }

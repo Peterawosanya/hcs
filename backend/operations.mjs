@@ -1,3 +1,4 @@
+import {sandboxTransition} from './functional.mjs';
 import {randomUUID} from 'node:crypto';
 import {one,fail} from './api.mjs';
 import {hostedLink,outcome} from './identity.mjs';
@@ -6,6 +7,7 @@ const record=(db,actor,event,subject)=>db.query(
   'INSERT INTO hcs_audit(actor,event,subject) VALUES($1,$2,$3)',[actor,event,subject]);
 const uuid=value=>typeof value==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value);
 export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
+  const checksApi=operations.checks;
   async function requireRole(req,role='customer'){
     const user=await current(req);
     if(user.role!==role)fail(403,'Insufficient permissions.');
@@ -15,9 +17,9 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
     const row=await one(db,'SELECT * FROM hcs_profiles WHERE owner=$1',[owner]);
     const checks=(await db.query('SELECT method,state,link,reference,expires FROM hcs_identity WHERE owner=$1',[owner])).rows;
     return {name:row?open(row.details,owner).name:'',state:row?.state||'draft',reason:row?.reason,
-      synthetic:!!operations.synthetic,available:!!operations.provider,
+      synthetic:!!operations.synthetic,available:!!(operations.provider||checksApi),
       checks:checks.map(c=>({method:c.method,state:c.state,
-        url:c.state==='pending'&&c.link&&new Date(c.expires)>new Date()?open(c.link,c.reference):undefined}))};
+        url:c.state==='pending'&&c.link&&new Date(c.expires)>new Date()?(checksApi?open(c.link,'sandbox:'+c.reference).url:open(c.link,c.reference)):undefined}))};
   }
   app.get('/api/profile',async req=>profile((await requireRole(req)).id));
   app.post('/api/profile',async req=>{
@@ -37,7 +39,7 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
     const user=await requireRole(req);
     const {method,action,consent}=req.body;
     if(!['bvn','nin'].includes(method)||!['start','refresh'].includes(action))fail();
-    if(!operations.provider)fail(503,'Identity service is not configured.');
+    if(!operations.provider&&!checksApi)fail(503,'Identity service is not configured.');
     await limit('profile-check'+user.id,30);
     if(action==='start'){
       if(consent!==true)fail();
@@ -50,6 +52,10 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
         if(!created)fail(409,'Save a profile first or refresh the existing request.');
         await record(tx,user.id,method+'.consent.v1',user.id);
       });
+      if(checksApi){
+        await sandboxTransition({db,checks:checksApi,owner:user.id,method,reference,seal,open});
+        return profile(user.id);
+      }
       try{
         const data=await operations.provider(null,{reference,id_types:[method]});
         const link=operations.synthetic?null:seal(hostedLink(data,reference),reference);
@@ -61,6 +67,10 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
         fail(502,'Creation unconfirmed. Contact support before retrying.');
       }
     }else{
+      if(checksApi){
+        if(!await sandboxTransition({db,checks:checksApi,owner:user.id,method,seal,open}))fail(409,'No pending check.');
+        return profile(user.id);
+      }
       const row=await one(db,"SELECT * FROM hcs_identity WHERE owner=$1 AND method=$2 AND state='pending'",[user.id,method]);
       if(!row)fail(409,'No pending check.');
       const data=await operations.provider(row.provider_id,undefined,row);
@@ -110,7 +120,7 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
     });
     return {ok:true};
   });
-  app.post('/api/staff/credit',async req=>{
+  if(!operations.privateGate)app.post('/api/staff/credit',async req=>{
     const user=await requireRole(req,'reviewer');
     const {owner}=req.body;
     if(!uuid(owner)||owner===user.id)fail();

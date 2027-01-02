@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {delivery} from '../delivery.mjs';
+import {delivery,approvedTestDelivery} from '../delivery.mjs';
 
 test('email and SMS providers only receive their respective verification codes',async()=>{
   const env={OTP_RELAY_URL:'https://example.test/sms',OTP_RELAY_TOKEN:'sms',HCS_FROM_EMAIL:'sender@example.test',RESEND_API_KEY:'test'};
@@ -21,6 +21,24 @@ test('email and SMS providers only receive their respective verification codes',
 
 const config={HCS_SMS_PROVIDER:'termii',HCS_ENABLE_TERMII:'yes',TERMII_BASE_URL:'https://fixture.termii.com',
   TERMII_API_KEY:'fake-key',TERMII_SENDER_ID:'Heritage',RESEND_API_KEY:'fixture',HCS_FROM_EMAIL:'sender@example.test'};
+test('staged OTP uses only a server-assigned pair and never defaults to network',async()=>{
+  const env={...config,HCS_OTP_TEST_DESTINATIONS:JSON.stringify({'1001':{phone:'+2348000000001',email:'approved@example.test'}})};
+  const calls=[];
+  assert.throws(()=>approvedTestDelivery(env));
+  const route=approvedTestDelivery(env,async(url,options)=>{
+    calls.push(JSON.parse(options.body));
+    return Response.json({code:'ok',message_id:'fixture',id:'fixture'});
+  });
+  await assert.rejects(route('1002',data));
+  assert.equal(calls.length,0);
+  await route('1001',data);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].to,'2348000000001');
+  assert.deepEqual(calls[1].to,['approved@example.test']);
+  await route('1001',{...data,kind:'login'});
+  assert.equal(calls.length,3);
+});
+
 const data={phone:'+2348000000123',sms:'012345',email:'person@example.test',mail:'456000',kind:'signup'};
 
 test('Termii requires opt-in, approved host suffix and separate email delivery',()=>{

@@ -1,5 +1,5 @@
 {
-  "git": {"deploymentEnabled":{"dev/execution-12-isolated-pilot":false}},
+  "git": {"deploymentEnabled":{"dev/execution-12-isolated-pilot":false,"dev/execution-13-functional-pilot":false}},
   "installCommand": "npm ci && npm --prefix backend ci --omit=dev",
   "rewrites": [
     {"source": "/api/:route*", "destination": "/api/heritage?route=:route*"},

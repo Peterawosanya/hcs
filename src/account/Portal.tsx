@@ -118,7 +118,7 @@ export default function Portal(){
       <button onClick={()=>run(async()=>{await api('auth/logout',{});location.replace('/login')})}>Sign out</button></div>
     <p>+234 ••• ••• {account.phone} · {account.email}</p>
     <div className="statusBox"><ShieldCheck/>Phone and email confirmed<small>Profile only · Banking services are unavailable.</small></div>
-    {account.sandbox&&<section>
+    {account.sandbox&&!account.fixture&&<section>
       <h2>BytID verification</h2><p>Sandbox only. Run a synthetic lookup and simulated face match.</p>
       <div className="grid grid-cols-2 gap-3">{['bvn','nin'].map(m=><button className="alternate" key={m} aria-pressed={method===m} onClick={()=>{choose(m);setConsent(false)}}>{m.toUpperCase()}</button>)}</div>
       <label className="consent"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)}/>Use a synthetic {method.toUpperCase()} and a simulated face. No camera or real ID.</label>
@@ -137,11 +137,11 @@ export default function Portal(){
   if(integrated&&account?.operations)return <Platform onboarding={onboarding} key={account.sid} account={account} security={profile} dark={dark} toggle={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}/>;
   return <div className="entry auth" data-dark={dark}>
     <div className="entryFrame">
-      <header><HeritageLogo className="w-24"/>{health?.board&&<strong>{integrated?'Synthetic test':'Board test'}</strong>}<button aria-label="Toggle theme" onClick={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}>{dark?<Sun/>:<Moon/>}</button></header>
+      <header><HeritageLogo className="w-24"/>{health?.board&&<strong>{health.sandbox&&health.fixture?'BytID sandbox':integrated?'Synthetic test':'Board test'}</strong>}<button aria-label="Toggle theme" onClick={()=>{localStorage.setItem('heritage-theme',dark?'light':'dark');toggle(!dark)}}>{dark?<Sun/>:<Moon/>}</button></header>
       <aside aria-hidden="true"><svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
         <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg></aside>
       <main>{closed?welcome:!health?(error?<section><h1>Unable to connect<em>.</em></h1>{alert}<button className="alternate" onClick={()=>location.reload()}>Try again</button></section>:<p role="status">Connecting…</p>):home?welcome:path==='/app'?profile||alert||<p>Checking session…</p>:form}
-        <footer><LockKeyhole/>{health?.board?'Synthetic test environment · No live banking':'Heritage Credit Solutions'}</footer>
+        <footer><LockKeyhole/>{health?.fixture&&health.sandbox?'Private sandbox · Test contacts only':health?.board?'Synthetic test environment · No live banking':'Heritage Credit Solutions'}</footer>
       </main>
     </div>
   </div>;

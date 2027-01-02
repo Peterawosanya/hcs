@@ -1,4 +1,5 @@
 import {randomUUID,timingSafeEqual} from 'node:crypto';
+import {sandboxChecks} from './functional.mjs';
 import {makeApp} from './api.mjs';
 import {connectRuntime,runtimeUrl} from './runtime.mjs';
 import {servePlatform} from './web.mjs';
@@ -6,11 +7,13 @@ import {servePlatform} from './web.mjs';
 const hex=value=>typeof value==='string'&&/^[0-9a-f]{64}$/.test(value);
 function config(env){
   const origin=new URL(env.HCS_ORIGIN);
-  if(env.HCS_ENABLE_PLATFORM!=='no'||env.HCS_ENABLE_TERMII!=='no'||env.HCS_PRIVATE_PILOT!=='synthetic'||
+  const sandbox=env.HCS_PRIVATE_PILOT==='sandbox';
+  const allowed=new Set(sandbox?['BYTID_SANDBOX_KEY','HCS_SANDBOX_BVN','HCS_SANDBOX_NIN']:[]);
+  if(env.HCS_ENABLE_PLATFORM!=='no'||env.HCS_ENABLE_TERMII!=='no'||(!sandbox&&env.HCS_PRIVATE_PILOT!=='synthetic')||
     env.VERCEL||env.VERCEL_ENV||origin.origin!==env.HCS_ORIGIN||origin.protocol!=='https:'||
     !hex(env.HCS_MASTER_KEY)||!/^[a-f0-9-]{36}$/.test(env.HCS_PILOT_DATABASE_ID||'')||
-    Object.keys(env).some(k=>env[k]&&/(BYTID|TERMII_API|RESEND|OTP_RELAY|SUPABASE|HCS_FROM_EMAIL|HCS_READINESS_TOKEN|HCS_ALLOW_SYNTHETIC_TEST|PGUSER|PGHOST|PGDATABASE)/i.test(k)))
-    throw Error('Private synthetic configuration required');
+    Object.keys(env).some(k=>env[k]&&!allowed.has(k)&&/(HCS_OTP_TEST_DESTINATIONS|HCS_SANDBOX_|BYTID|TERMII_API|RESEND|OTP_RELAY|SUPABASE|HCS_FROM_EMAIL|HCS_READINESS_TOKEN|HCS_ALLOW_SYNTHETIC_TEST|PGUSER|PGHOST|PGDATABASE)/i.test(k)))
+    throw Error('Invalid private pilot configuration');
   runtimeUrl({...env,HCS_ENABLE_PLATFORM:'yes'});
   const users=JSON.parse(env.HCS_PILOT_USERS);
   if(!users||Array.isArray(users)||typeof users!=='object'||!Object.keys(users).length||
@@ -26,7 +29,7 @@ function config(env){
     const id=match?.[1];
     if(!id||!Object.hasOwn(users,id)||!timingSafeEqual(Buffer.from(match[2]),Buffer.from(users[id])))
       return reply.header('WWW-Authenticate','Basic realm="Heritage private test"').code(401).send({error:'Invitation required'});
-    req.fixture={name:'Test Customer '+id,phone:'+234800000'+id,email:'pilot'+id+'@example.test'};
+    req.fixture={mode:env.HCS_PRIVATE_PILOT,name:'Test Customer '+id,phone:'+234800000'+id,email:'pilot'+id+'@example.test'};
   };
 }
 
@@ -36,14 +39,15 @@ async function simulate(id,body,row){
     verification:{status:'verified',face_match:{status:'matched',liveness:'passed'}},liveness:{status:'passed'}};
 }
 
-export async function privatePilot(env,connect=connectRuntime,root){
+export async function privatePilot(env,connect=connectRuntime,root,request){
   const privateGate=config(env);
+  const checks=env.HCS_PRIVATE_PILOT==='sandbox'?sandboxChecks(env,request):null;
   const db=await connect(env);
   try{
-    const result=await db.query('SELECT id FROM public.hcs_private_pilot');
+    const result=await db.query(checks?'SELECT id FROM public.hcs_functional_pilot':'SELECT id FROM public.hcs_private_pilot');
     if(result.rows.length!==1||result.rows[0].id!==env.HCS_PILOT_DATABASE_ID)throw Error('Wrong pilot database');
     const app=await makeApp({db,secret:env.HCS_MASTER_KEY,origin:env.HCS_ORIGIN,
-      operations:{synthetic:true,provider:simulate,privateGate}});
+      operations:checks?{checks,privateGate}:{synthetic:true,provider:simulate,privateGate}});
     await servePlatform(app,root);
     app.addHook('onClose',()=>db.close());
     return app;

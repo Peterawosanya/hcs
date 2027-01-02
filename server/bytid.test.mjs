@@ -42,6 +42,12 @@ for (const status of ['expired','failed','pending']) test('stop on '+status,asyn
   assert.equal(await client.finish(attempt),status);
   assert.equal(calls.length,1);
 });
+test('same session cannot accept a foreign match reference, wrong service or live response',async()=>{
+  const {client}=mock(passed,{...matched,reference:'other-match'},passed,{...matched,service:'nin_face_match'},
+    {...passed,environment:'live'});
+  for(let i=0;i<3;i++)await assert.rejects(client.finish(attempt));
+});
+
 test('reject unrelated sessions, unavailable matches and mismatches',async()=>{
   const {client}=mock({...passed,reference:'other'},passed,{...matched,face_match:null},
     passed,{...matched,face_match:{status:'not_matched'}});

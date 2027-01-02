@@ -15,6 +15,7 @@ const status:Record<string,string>={draft:'Complete your profile',submitted:'Awa
 const message=(e:unknown)=>e instanceof Error?e.message:'Please try again.';
 
 export default function Platform({onboarding,account,security,dark,toggle}:Props){
+  const sandbox=!!account.fixture&&account.sandbox;
   const staff=account.role==='reviewer';
   const [tab,setTab]=useState(staff?'Customers':onboarding?'Verification':'Home');
   const [profile,setProfile]=useState<Profile>();
@@ -55,14 +56,14 @@ export default function Platform({onboarding,account,security,dark,toggle}:Props
   const count=profile?.checks.filter(c=>c.state==='verified').length??0;
   const shown=list.filter(c=>(c.name+' '+c.state+' '+c.owner).toLowerCase().includes(search.toLowerCase()));
   return <div className={'bank platform'+(dark?' night':'')}>
-    <header><HeritageLogo className="w-20"/><small>{account.board?'Synthetic test':staff?'Staff':'Personal'}</small>
+    <header><HeritageLogo className="w-20"/><small>{sandbox?'BytID sandbox':account.board?'Synthetic test':staff?'Staff':'Personal'}</small>
       <nav>{tabs.map(name=><a href={'#'+name} key={name} className={tab===name?'active':''} onClick={e=>{e.preventDefault();go(name)}}>
         {name==='Home'?<House/>:name==='Verification'?<ShieldCheck/>:name==='Customers'?<Users/>:<UserRound/>}{name}</a>)}</nav>
       <button aria-label="Toggle theme" onClick={toggle}>{dark?<Sun/>:<Moon/>}</button>
       <button aria-label="Sign out" disabled={busy} onClick={()=>run(async()=>{await api('auth/logout',{});location.replace('/login')})}><LogOut/></button>
     </header>
     <main>
-      {account.board&&<p className="flag">Test environment · No live checks, messages or banking</p>}
+      {account.board&&<p className="flag">{sandbox?'BytID sandbox · Test identities only · No live banking or messages':'Test environment · No live checks, messages or banking'}</p>}
       {error&&<p role="alert" className="flag">{error}</p>}
       {notice&&<p role="status" className="flag">{notice}</p>}
       {tab==='Security'?<div className="panel auth">{security}</div>:<>
@@ -124,10 +125,10 @@ export default function Platform({onboarding,account,security,dark,toggle}:Props
             const check=profile.checks.find(c=>c.method===method);
             return <section className="panel stack" key={method}><h2>{method.toUpperCase()} <small>{check?.state.replace(/_/g,' ')||'Not started'}</small></h2>
               {!check&&profile.available&&<form className="stack" onSubmit={e=>{e.preventDefault();update('/check',{method,action:'start',consent:true})}}>
-                <label><input type="checkbox" required/> {profile.synthetic?'Run a simulated ID, liveness and face check.':'I consent to BytID checking my '+method.toUpperCase()+' and face for onboarding, including liveness. Heritage keeps consent, request identifiers and the outcome. Provider charges may apply.'}</label>
+                <label><input type="checkbox" required/> {sandbox?'I agree to send the assigned test identity to the BytID sandbox and open its hosted liveness check. Do not use real identity details.':profile.synthetic?'Run a simulated ID, liveness and face check.':'I consent to BytID checking my '+method.toUpperCase()+' and face for onboarding, including liveness. Heritage keeps consent, request identifiers and the outcome. Provider charges may apply.'}</label>
                 <button disabled={busy} className="cta">Start {method.toUpperCase()} check</button></form>}
               {!profile.available&&<p>Identity service unavailable.</p>}
-              {check?.url&&<><p>Scan privately. Do not share this link.</p><QRCodeSVG marginSize={4} size={180} value={check.url}/><a href={check.url} target="_blank" rel="noreferrer">Open BytID on this device ↗</a></>}
+              {check?.url&&<><p>{sandbox?'Use the sandbox link privately. Return here to refresh the result.':'Scan privately. Do not share this link.'}</p><QRCodeSVG marginSize={4} size={180} value={check.url}/><a href={check.url} target="_blank" rel="noreferrer">Open BytID on this device ↗</a></>}
               {check?.state==='pending'&&<button disabled={busy} className="subtle" onClick={()=>update('/check',{method,action:'refresh'})}>{profile.synthetic?'Complete simulation':'Refresh verification'}</button>}
               {check&&!['verified','pending','starting'].includes(check.state)&&<p>Contact Heritage for manual review before trying again.</p>}
             </section>;

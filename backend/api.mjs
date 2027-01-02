@@ -20,8 +20,10 @@ const wrong=()=>fail(401,'Verification failed. Check your details or request new
 
 export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail,credit,operations}){
   const privateTest=!!operations?.privateGate;
-  if(privateTest&&(board||deliver||identity||credit||mail||!operations.synthetic))throw Error('Invalid private pilot');
-  if(operations&&(pilot||sandbox||(board||privateTest)!==!!operations.synthetic||board&&origin!=='http://localhost:4193'))
+  const functional=!!operations?.checks;
+  if(functional&&(!privateTest||operations.provider||operations.synthetic))throw Error('Invalid sandbox mode');
+  if(privateTest&&(board||deliver||identity||credit||mail||(!operations.synthetic&&!functional)))throw Error('Invalid private pilot');
+  if(operations&&(pilot||sandbox||(board||(privateTest&&!functional))!==!!operations.synthetic||board&&origin!=='http://localhost:4193'))
     throw Error('Invalid operations environment');
   if(identity && !pilot)throw Error('Live identity requires local pilot');
   if(pilot && (!board || sandbox || deliver || origin!==(identity?'http://localhost:4192':'http://localhost:4191')))throw Error('Local passkey pilot only');
@@ -92,7 +94,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       [hash('challenge',token),kind,seal(data,token)]);
     return token;
   };
-  app.get('/api/health',async req=>{await db.query('SELECT 1 FROM hcs_users LIMIT 1');return {ok:true,board:board||privateTest,fixture:req.fixture,sandbox:!!sandbox}});
+  app.get('/api/health',async req=>{await db.query('SELECT 1 FROM hcs_users LIMIT 1');return {ok:true,board:board||privateTest,fixture:req.fixture,sandbox:functional||!!sandbox}});
   if(pilot){
     const emailStatus=await pilotEmail(app,{db,hash,pinHash,verify,limit,current,issue,setSession,mail});
     const forget=identity?await identityRoutes(app,{db,current,identity,limit}):null;
@@ -204,7 +206,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       AND expires>now() AND seen>now()-interval '20 minutes' ORDER BY seen DESC`,[user.id])).rows;
     const keys=(await db.query('SELECT credential,created FROM hcs_passkeys WHERE owner=$1',[user.id])).rows;
     const checks=board?(await db.query('SELECT method,status,created FROM hcs_sandbox_checks WHERE owner=$1 ORDER BY created DESC LIMIT 5',[user.id])).rows:[];
-    return {operations:!!operations,phone:phone.slice(-4),email:email[0]+'•••@'+email.split('@')[1],role:user.role,sid:user.sid,sessions,keys,checks,board:board||privateTest,fixture:req.fixture,sandbox:!!sandbox};
+    return {operations:!!operations,phone:phone.slice(-4),email:email[0]+'•••@'+email.split('@')[1],role:user.role,sid:user.sid,sessions,keys,checks,board:board||privateTest,fixture:req.fixture,sandbox:functional||!!sandbox};
   });
   app.post('/api/account/revoke',async req=>{
     const owner=await current(req);

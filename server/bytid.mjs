@@ -14,7 +14,7 @@ export function createSandbox({ key, request = fetch }) {
     });
     if (!response.ok) throw Error(response.status === 409 ? 'Reconcile reference' : 'Provider unavailable');
     const result = await response.json();
-    if (!result.success || !result.data || result.data.environment !== 'test') throw Error('Invalid sandbox response');
+    if (result.success !== true || !result.data || result.data.environment !== 'test') throw Error('Invalid sandbox response');
     return result.data;
   }
   function validate({reference,method,consent}) {
@@ -59,7 +59,7 @@ export function createSandbox({ key, request = fetch }) {
       const session = await call('/liveness/sessions/'+id);
       if (session.id !== id || session.reference !== reference+'-face') throw Error('Session mismatch');
       if (['expired','failed','pending'].includes(session.status)) return session.status;
-      if (session.status !== 'passed' || !session.usable_for_face_match || session.live !== true) return 'review';
+      if (session.status !== 'passed' || session.usable_for_face_match !== true || session.live !== true) return 'review';
       const verification = await call('/identity/'+method+'/face-match',{
         id_number:number,liveness_session_id:id,reference:reference+'-match'
       });

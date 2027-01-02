@@ -19,15 +19,21 @@ const validPin=pin=>typeof pin==='string' && /^\d{6}$/.test(pin) && !/^(\d)\1{5}
 const wrong=()=>fail(401,'Verification failed. Check your details or request new codes.');
 
 export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilot=false,identity,mail,credit,operations}){
-  if(operations&&(pilot||sandbox||board!==!!operations.synthetic||board&&origin!=='http://localhost:4193'))
+  const privateTest=!!operations?.privateGate;
+  if(privateTest&&(board||deliver||identity||credit||mail||!operations.synthetic))throw Error('Invalid private pilot');
+  if(operations&&(pilot||sandbox||(board||privateTest)!==!!operations.synthetic||board&&origin!=='http://localhost:4193'))
     throw Error('Invalid operations environment');
   if(identity && !pilot)throw Error('Live identity requires local pilot');
   if(pilot && (!board || sandbox || deliver || origin!==(identity?'http://localhost:4192':'http://localhost:4191')))throw Error('Local passkey pilot only');
   const site=new URL(origin);
   if(site.origin!==origin || (board ? !['localhost','127.0.0.1'].includes(site.hostname) : site.protocol!=='https:'))
     throw Error('Invalid application origin');
-  if(!board && (!deliver || sandbox))throw Error('Production requires a delivery service and excludes sandbox checks');
+  if(!board && !privateTest && (!deliver || sandbox))throw Error('Production requires a delivery service and excludes sandbox checks');
   const app=Fastify({bodyLimit:32768,logger:false,requestTimeout:15000});
+  if(privateTest){
+    app.decorateRequest('fixture',null);
+    app.addHook('onRequest',operations.privateGate);
+  }
   const {hash,open,seal,pinHash,verify}=vault(secret);
   const name=operations&&board?'hcs-integration':identity?'hcs-live-pilot':pilot?'hcs-pilot':board?'hcs-test':'__Host-hcs';
   const options={path:'/',httpOnly:true,sameSite:'strict',secure:!board};
@@ -57,6 +63,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       WHERE s.owner=u.id AND s.token=$1 AND s.expires>now() AND s.seen>now()-interval '20 minutes'
       RETURNING s.id AS sid,s.created,u.id,u.role,u.contact,u.version`,[sessionKey(req)]);
     if(!row)fail(401,'Sign in again.');
+    if(privateTest&&open(row.contact,row.id).email!==req.fixture.email)fail(401,'Sign in again.');
     return row;
   }
   async function issue(tx,req,user){
@@ -85,7 +92,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       [hash('challenge',token),kind,seal(data,token)]);
     return token;
   };
-  app.get('/api/health',async()=>{await db.query('SELECT 1 FROM hcs_users LIMIT 1');return {ok:true,board,sandbox:!!sandbox}});
+  app.get('/api/health',async req=>{await db.query('SELECT 1 FROM hcs_users LIMIT 1');return {ok:true,board:board||privateTest,fixture:req.fixture,sandbox:!!sandbox}});
   if(pilot){
     const emailStatus=await pilotEmail(app,{db,hash,pinHash,verify,limit,current,issue,setSession,mail});
     const forget=identity?await identityRoutes(app,{db,current,identity,limit}):null;
@@ -118,6 +125,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
     let phone=String(req.body.phone||'').trim().replace(/^0/,'+234');
     const email=String(req.body.email||'').trim().toLowerCase();
     const byEmail=!!operations&&kind==='login';
+    if(privateTest&&(email!==req.fixture.email||(!byEmail&&phone!==req.fixture.phone)))fail(400,'Use your assigned test contacts.');
     if(!['signup','login','recover'].includes(kind)||!byEmail&&!/^\+234[789]\d{9}$/.test(phone))fail();
     if((kind!=='login'||byEmail)&&(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254))fail();
     if(board && ((!byEmail&&!phone.startsWith('+234800000')) || ((kind!=='login'||byEmail)&&!email.endsWith('@example.test'))))
@@ -133,11 +141,11 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
     const sms=otp(),mail=kind==='login'?'':otp();
     const allowed=kind!=='recover'||user?.email_key===hash('email',email);
     const token=await store(kind,{phone,email,sms,mail,allowed,user:user?.id,version:user?.version});
-    if(!board && allowed){
+    if(!board && !privateTest && allowed){
       try{await deliver({kind,phone,sms,...(mail?{email,mail}:{})})}
       catch{await db.query('DELETE FROM hcs_challenges WHERE token=$1',[hash('challenge',token)]); fail(503,'Code delivery unavailable. Try again.')}
     }
-    return {token,...(board?{test:{sms,mail}}:{})};
+    return {token,...(board||privateTest?{test:{sms,mail}}:{})};
   });
   app.post('/api/auth/finish',async(req,reply)=>{
     const {token,sms,mail='',pin}=req.body;
@@ -148,6 +156,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
         AND kind IN ('login','signup','recover') AND expires>now() AND tries<5 RETURNING payload,kind`,[key]);
       if(!row)return;
       const data=open(row.payload,token);
+      if(privateTest&&data.email!==req.fixture.email)fail(403);
       const equal=(a,b)=>timingSafeEqual(Buffer.from(hash('otp',a)),Buffer.from(hash('otp',b)));
       if(!equal(data.sms,sms)||!equal(data.mail,mail)||!data.allowed){
         await audit(tx,data.user??null,'code.denied');return;
@@ -195,7 +204,7 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
       AND expires>now() AND seen>now()-interval '20 minutes' ORDER BY seen DESC`,[user.id])).rows;
     const keys=(await db.query('SELECT credential,created FROM hcs_passkeys WHERE owner=$1',[user.id])).rows;
     const checks=board?(await db.query('SELECT method,status,created FROM hcs_sandbox_checks WHERE owner=$1 ORDER BY created DESC LIMIT 5',[user.id])).rows:[];
-    return {operations:!!operations,phone:phone.slice(-4),email:email[0]+'•••@'+email.split('@')[1],role:user.role,sid:user.sid,sessions,keys,checks,board,sandbox:!!sandbox};
+    return {operations:!!operations,phone:phone.slice(-4),email:email[0]+'•••@'+email.split('@')[1],role:user.role,sid:user.sid,sessions,keys,checks,board:board||privateTest,fixture:req.fixture,sandbox:!!sandbox};
   });
   app.post('/api/account/revoke',async req=>{
     const owner=await current(req);
@@ -235,6 +244,6 @@ export async function makeApp({db,secret,origin,deliver,board=false,sandbox,pilo
     await audit(db,user.id,'sandbox.'+status);
     return {status};
   });
-  passkeys(app,{origin,rpID:site.hostname,db,current,store,hash,open,issue,setSession,limit});
+  if(!privateTest)passkeys(app,{origin,rpID:site.hostname,db,current,store,hash,open,issue,setSession,limit});
   return app;
 }

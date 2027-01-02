@@ -1,13 +1,15 @@
 import {startAuthentication,startRegistration} from '@simplewebauthn/browser';
 
+type Fixture={name:string;phone:string;email:string};
 export type Account = {
+  fixture?:Fixture;
   operations?:boolean; board:boolean; sandbox:boolean; phone:string; email:string; role:string; sid:string;
   sessions:{id:string;device:string;seen:string}[];
   keys:{credential:string;created:string}[];
   checks:{method:string;status:string;created:string}[];
 };
 export type Challenge = {token:string;test?:{mail:string;sms:string}};
-export type Health = {board:boolean;sandbox:boolean};
+export type Health = {fixture?:Fixture;board:boolean;sandbox:boolean};
 export class AccountError extends Error {
   constructor(message:string,readonly status:number,readonly code?:string){super(message)}
 }

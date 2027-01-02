@@ -14,7 +14,7 @@ async function include(path){
   if(!(await lstat(src)).isFile())throw Error('Expected a regular artifact');
   await copyFile(src,join(release,path));
 }
-for(const name of ['package.json','package-lock.json','index.mjs','api.mjs','credit.mjs','db.mjs',
+for(const name of ['package.json','package-lock.json','index.mjs','private-pilot.mjs','api.mjs','credit.mjs','db.mjs',
   'delivery.mjs','email-pilot.mjs','identity.mjs','operations.mjs','passkeys.mjs','runtime.mjs',
   'security.mjs','service.mjs','web.mjs'])await include('backend/'+name);
 await include('platform.local/index.html');

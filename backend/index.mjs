@@ -3,6 +3,7 @@ import {servePlatform} from './web.mjs';
 import {createService} from './service.mjs';
 
 export async function customerServer(env,root){
+  if(env.HCS_PRIVATE_PILOT)throw Error('Use the separate private pilot entry');
   const closed=env.HCS_ENABLE_PLATFORM==='no';
   const app=closed?Fastify({logger:false,bodyLimit:1024}):await createService(env);
   if(closed){

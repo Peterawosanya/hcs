@@ -102,7 +102,7 @@ export default function Platform({onboarding,account,security,dark,toggle}:Props
             <span>Available balance</span><strong>—</strong><span>Awaiting our banking partner</span>
             <div className="mt-auto">Transfers and deposits are unavailable.</div></section>
           <section className="panel credit"><h2>Credit</h2><p>Loan information is unavailable. No borrowing limit has been assigned.</p>
-            {profile.synthetic&&profile.state==='approved'&&<button className="subtle mt-4" disabled={busy} onClick={()=>run(async()=>{
+            {!account.fixture&&profile.synthetic&&profile.state==='approved'&&<button className="subtle mt-4" disabled={busy} onClick={()=>run(async()=>{
               await api('services/credit/share-test',{consent:true});
               setNotice('Sample credit summary shared for 24 hours.');
             })}>Share test credit summary for review</button>}
@@ -117,7 +117,7 @@ export default function Platform({onboarding,account,security,dark,toggle}:Props
             {profile.reason&&<p>{profile.reason} · Contact Heritage for review.</p>}
             {profile.state==='draft'&&!profile.checks.length?<form className="stack" onSubmit={e=>{
               e.preventDefault();update('',{name:new FormData(e.currentTarget).get('name')});
-            }}><label>Full legal name<input name="name" required minLength={2} maxLength={100} defaultValue={profile.name} placeholder={profile.synthetic?'Use a sample name':'As shown on your ID'}/></label>
+            }}><label>{account.fixture?'Assigned test name':'Full legal name'}<input name="name" required minLength={2} maxLength={100} readOnly={!!account.fixture} defaultValue={account.fixture?.name??profile.name} placeholder={profile.synthetic?'Use a sample name':'As shown on your ID'}/></label>
               <button disabled={busy} className="cta">Save profile</button></form>:<strong>{profile.name}</strong>}
           </section>
           {profile.name&&['bvn','nin'].map(method=>{

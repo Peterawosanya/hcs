@@ -90,12 +90,12 @@ export default function Portal(){
     {location.search==='?reset=1'&&<p>Sign in with your new credentials.</p>}
     {challenge?<p>Codes expire in five minutes. {kind==='login'?'Confirm your phone number.':'Confirm your phone number and email.'}</p>:
       <p>{kind==='login'?(integrated?'Use your email and password, then confirm the SMS code.':'Use your mobile number and six-digit PIN.'):kind==='signup'?(integrated?'Confirm your phone and email, then complete BVN, NIN and face verification. Signing up does not check your credit.':'Verify your phone and email to create a Heritage profile.'):'Confirm both contacts to reset access and revoke existing sessions and passkeys.'}</p>}
-    {health?.board&&<div className="testNote">{challenge?'Local test codes · No messages sent':'Use sample contacts and test credentials only.'}
+    {health?.board&&<div className="testNote">{challenge?'Test codes · No messages sent':'Use test credentials only. Never enter personal details or reuse a password.'}
       {challenge?.test&&<strong>SMS {challenge.test.sms} {challenge.test.mail&&' · Email '+challenge.test.mail}</strong>}</div>}
     <fieldset disabled={busy||!health}>
       {!challenge?<>{(!integrated||kind!=='login')&&<label>Mobile number<input type="tel" name="phone" placeholder="08000000123" required autoComplete="tel"
-        defaultValue={health?.board?'08000000123':''}/></label>}
-        {(integrated||kind!=='login')&&<label>Email address<input name="email" type="email" required autoComplete="email" defaultValue={health?.board?'board@example.test':''}/></label>}
+        readOnly={!!health?.fixture} defaultValue={health?.fixture?.phone??(health?.board?'08000000123':'')}/></label>}
+        {(integrated||kind!=='login')&&<label>Email address<input name="email" type="email" required autoComplete="email" readOnly={!!health?.fixture} defaultValue={health?.fixture?.email??(health?.board?'board@example.test':'')}/></label>}
       </>:<>
         <label>SMS code<input name="sms" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} autoComplete="one-time-code" required/></label>
         {kind!=='login'&&<label>Email code<input name="mail" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required autoComplete="off"/></label>}
@@ -109,7 +109,7 @@ export default function Portal(){
       {!challenge&&kind==='login'&&<a className="forgot" href="/recover">Recover access</a>}
       <button className="forward">{busy?'Please wait…':challenge?kind==='recover'?'Reset access':kind==='signup'?'Create profile':'Sign in':'Request verification code'} <ArrowRight size={18}/></button>
       {challenge?<button type="button" className="alternate" onClick={()=>{setChallenge(undefined);setError('')}}>Change details or request new codes</button>:
-        kind==='login'&&<button type="button" className="alternate" onClick={()=>run(async()=>{await passkey(false);location.replace('/app')})}><Fingerprint/>Sign in with a passkey</button>}
+        !health?.fixture&&kind==='login'&&<button type="button" className="alternate" onClick={()=>run(async()=>{await passkey(false);location.replace('/app')})}><Fingerprint/>Sign in with a passkey</button>}
     </fieldset>
     <div className="swap">{kind==='login'?<>New to Heritage? <a href="/signup">Create account</a></>:<a href="/login">Back to sign in</a>}</div>
   </form>;
@@ -126,10 +126,10 @@ export default function Portal(){
       <div role="status">{account.checks.map(c=><div className="record" key={c.created}>{c.method.toUpperCase()} · {time(c.created)}<strong>{c.status}</strong></div>)}</div>
     </section>}
     {alert}
-    <section><h2>Passkeys</h2><p>Use your device’s fingerprint, face recognition or screen lock.</p>
+    {!account.fixture&&<section><h2>Passkeys</h2><p>Use your device’s fingerprint, face recognition or screen lock.</p>
       {account.keys.map(k=><div className="record" key={k.credential}>{time(k.created)}<button onClick={()=>run(()=>revoke('passkey',k.credential))}>Remove</button></div>)}
       <button disabled={busy} className="alternate" onClick={()=>run(async()=>{await passkey(true);await reload()})}><Fingerprint/>Add passkey</button>
-    </section>
+    </section>}
     <section><h2>Signed-in devices</h2>{account.sessions.map(s=><div className="record" key={s.id}><Smartphone size={16}/>{s.device} · {time(s.seen)}{s.id===account.sid?<b>This device</b>:<button onClick={()=>run(()=>revoke('session',s.id))}>Revoke</button>}</div>)}</section>
     {account.role==='reviewer'&&<section><button className="alternate" onClick={()=>run(async()=>setAudit(await api('staff/audit')))}>View access log</button>
       {audit.map((a,i)=><div className="record" key={i}>{time(a.created)} · {a.account} · {a.event} {a.subject&&'· '+a.subject}</div>)}</section>}
@@ -141,7 +141,7 @@ export default function Portal(){
       <aside aria-hidden="true"><svg viewBox="0 0 380 220">{Array.from({length:53},(_,i)=>
         <ellipse key={i} cx="253" cy="111" rx="183" ry="65" transform={'rotate('+i*3+' 253 111)'}/>)}</svg></aside>
       <main>{closed?welcome:!health?(error?<section><h1>Unable to connect<em>.</em></h1>{alert}<button className="alternate" onClick={()=>location.reload()}>Try again</button></section>:<p role="status">Connecting…</p>):home?welcome:path==='/app'?profile||alert||<p>Checking session…</p>:form}
-        <footer><LockKeyhole/>{health?.board?'Local test environment · No live banking':'Heritage Credit Solutions'}</footer>
+        <footer><LockKeyhole/>{health?.board?'Synthetic test environment · No live banking':'Heritage Credit Solutions'}</footer>
       </main>
     </div>
   </div>;

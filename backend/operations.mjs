@@ -23,6 +23,7 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
   app.post('/api/profile',async req=>{
     const {id}=await requireRole(req);
     const name=typeof req.body.name==='string'?req.body.name.trim():'';
+    if(operations.privateGate&&name!==req.fixture.name)fail(400,'Use your assigned sample name.');
     if(name.length<2||name.length>100||/\p{Cc}/u.test(name))fail();
     const saved=await one(db,`INSERT INTO hcs_profiles(owner,details) VALUES($1,$2)
       ON CONFLICT(owner) DO UPDATE SET details=excluded.details,updated=now()
@@ -120,7 +121,7 @@ export function operationsRoutes(app,{db,current,seal,open,limit,operations}){
     await record(db,user.id,'credit.viewed',owner);
     return open(row.summary,'credit:'+owner);
   });
-  if(operations.synthetic)app.post('/api/services/credit/share-test',async req=>{
+  if(operations.synthetic&&!operations.privateGate)app.post('/api/services/credit/share-test',async req=>{
     const {id}=await requireRole(req);
     if(req.body.consent!==true)fail();
     const summary=seal({source:'Synthetic bureau',accounts:[{lender:'Example lender',status:'Closed',performance:'Performing'}]},'credit:'+id);

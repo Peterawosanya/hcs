@@ -8,6 +8,7 @@ function unavailable(status=503){
 export function gateway(env,build=createService){
   let ready;
   return async request=>{
+    if(env.VERCEL_GIT_COMMIT_REF==='dev/execution-12-isolated-pilot')return unavailable();
     const url=new URL(request.url);
     const route=url.pathname==='/api/heritage'?url.searchParams.get('route'):url.pathname.slice(5);
     if(!url.pathname.startsWith('/api/')||!route||!/^[a-z-]+(?:\/[a-z-]+)*$/.test(route))return unavailable(404);
